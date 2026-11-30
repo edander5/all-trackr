@@ -6,13 +6,13 @@ export function ApiStatus() {
   const label = checking ? 'Checking API…' : health.isError ? 'API unavailable' : 'API connected'
 
   return (
-    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-      <span role="status" className="flex items-center gap-2 whitespace-nowrap">
-        <span aria-hidden="true" className={`size-2 rounded-full ${checking ? 'bg-muted-foreground' : health.isError ? 'bg-amber-300' : 'bg-primary'}`} />
+    <div className="api-status">
+      <span role="status" className="status-label">
+        <span aria-hidden="true" className={`size-2 rounded-full ${checking ? 'bg-muted-foreground' : health.isError ? 'bg-warning' : 'bg-positive'}`} />
         {label}
       </span>
       {health.isError && !checking && (
-        <button type="button" className="min-h-11 rounded px-2 text-primary hover:underline"
+        <button type="button" className="button secondary"
           onClick={() => void health.refetch()}>
           Retry
         </button>

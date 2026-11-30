@@ -6,12 +6,12 @@ export function ModulePage({ module }: { module: TrackerModule }) {
   return (
     <>
       <header className="page-header">
-        <h1>{module.title}</h1>
+        <h1>{module.title}<span aria-hidden="true">.</span></h1>
         <p>{module.description}</p>
       </header>
-      <Card className="p-6 sm:p-8">
-        <div className="module-icon" data-module={module.icon}><Icon name={module.icon} /></div>
-        <p className="mt-5 text-muted-foreground">Tracking will be added in a future update.</p>
+      <Card className="module-card module-placeholder">
+        <span className="module-icon"><Icon name={module.icon} className="size-5" /></span>
+        <p>Tracking will be added in a future update.</p>
       </Card>
     </>
   )

@@ -15,7 +15,7 @@ export default function App() {
         <Route path="*" element={
           <header className="page-header">
             <h1>Page not found</h1>
-            <Link to="/" className="mt-4 inline-block rounded text-primary underline">Back to dashboard</Link>
+            <Link to="/" className="button mt-4">Back to dashboard</Link>
           </header>
         } />
       </Route>
