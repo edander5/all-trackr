@@ -1,0 +1,84 @@
+.exercise-library { display: grid; gap: 16px; }
+
+.exercise-library-heading,
+.exercise-row[data-slot="card"] {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.exercise-library-heading h2, .tracker-dialog h2 {
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -.035em;
+}
+
+.exercise-library-heading p, .exercise-row p, .tracker-dialog > p {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+
+.exercise-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(10rem, 14rem);
+  gap: 12px;
+}
+
+.exercise-filters label, .exercise-form label { display: block; font-size: 13px; font-weight: 600; }
+
+.exercise-filters :is(input, select), .exercise-form :is(input, select) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.exercise-filters :is(input, select):focus, .exercise-form :is(input, select):focus { border-color: var(--link); }
+.exercise-notice { color: var(--positive); font-size: 13px; }
+.exercise-notice:empty { margin-top: -16px; }
+.exercise-list { display: grid; gap: 8px; }
+.exercise-row[data-slot="card"], .exercise-state[data-slot="card"] { padding: 14px 16px; border-radius: 9px; }
+.exercise-row > div:first-child { min-width: 0; flex: 1 1 12rem; overflow-wrap: anywhere; }
+.exercise-row h3 { font-size: 15px; font-weight: 650; }
+.exercise-row p { margin-top: 2px; }
+.exercise-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.exercise-actions .button, .exercise-library-heading .button, .exercise-state .button { min-height: 44px; }
+.exercise-actions .button:disabled, .exercise-state .button:disabled { opacity: .65; cursor: not-allowed; }
+.exercise-state { align-items: flex-start; gap: 12px; color: var(--muted-foreground); font-size: 13px; }
+
+.tracker-dialog {
+  width: min(28rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 5px 18px var(--shadow);
+}
+
+.tracker-dialog::backdrop { background: #0009; }
+.tracker-dialog h2 { margin-bottom: 12px; }
+.tracker-dialog > p { overflow-wrap: anywhere; }
+.exercise-form { display: grid; gap: 14px; }
+.tracker-dialog .exercise-actions { justify-content: flex-end; margin-top: 12px; }
+.tracker-dialog .exercise-error { color: #fca5a5; font-size: 13px; }
+.exercise-actions .exercise-danger { color: #fca5a5; }
+.exercise-actions .exercise-danger:hover { color: #fee2e2; border-color: #fca5a5; background: #7f1d1d; }
+.tracker-dialog .exercise-danger { background: #7f1d1d; border-color: #b91c1c; color: #fff; }
+
+@media (width <= 480px) {
+  .exercise-filters { grid-template-columns: minmax(0, 1fr); }
+  .tracker-dialog { padding: 16px; }
+}

@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.api.health import router
+from app.api import exercises, health, workouts
 from app.core.config import settings
 from app.db.session import engine, prepare_database_directory
 
@@ -26,9 +26,12 @@ app = FastAPI(title="All-in-One Tracker API", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
-    allow_methods=["GET"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_headers=["Content-Type"],
 )
-app.include_router(router, prefix="/api")
+app.include_router(health.router, prefix="/api")
+app.include_router(exercises.router, prefix="/api")
+app.include_router(workouts.router, prefix="/api")
 
 
 @app.exception_handler(SQLAlchemyError)

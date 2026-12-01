@@ -20,7 +20,8 @@ export function AppLayout() {
   const [collapsed, setCollapsed] = useState(readSidebarPreference)
   const [mobileOpen, setMobileOpen] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
-  const page = navigation.find(({ path }) => path === (pathname.replace(/\/$/, '') || '/'))
+  const currentPath = pathname.replace(/\/$/, '') || '/'
+  const page = navigation.find(({ path }) => path === currentPath || (path === '/workouts' && currentPath.startsWith('/workouts/')))
 
   useEffect(() => {
     setMobileOpen(false)
@@ -88,7 +89,7 @@ export function AppLayout() {
         <p className="nav-label" aria-hidden="true">Workspace</p>
         <nav id="workspace-navigation" className="workspace-nav" aria-label="Main navigation">
           {navigation.map(({ path, title, icon }) => (
-            <NavLink key={path} to={path} end className="sidebar-link" aria-label={title}
+            <NavLink key={path} to={path} end={path !== '/workouts'} className="sidebar-link" aria-label={title}
               title={title} onClick={closeMobileMenu}>
               <Icon name={icon} className="size-4 shrink-0" />
               <span className="nav-text">{title}</span>

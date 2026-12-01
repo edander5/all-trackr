@@ -1,6 +1,6 @@
 # All-in-One Tracker
 
-A dark, responsive personal tracking workspace. The dashboard links to placeholders for Workouts, Nutrition, Drinks, and Betting. The connection indicator checks the FastAPI health endpoint independently of navigation.
+A dark, responsive personal tracking workspace. Start and resume workouts, log sets in pounds, and review completed sessions. The Exercise Library is linked from Workouts and supports search and muscle-group filtering. Nutrition, Drinks, and Betting have placeholder pages. The connection indicator checks the FastAPI health endpoint independently of navigation.
 
 ## Local setup on Ubuntu WSL2
 
@@ -35,7 +35,7 @@ npm run dev
 - Interactive API documentation: <http://localhost:8000/docs>
 - Health endpoint: <http://localhost:8000/api/health>
 
-Both apps load environment settings from the repository root. Shell environment variables take precedence over the file. Set `TRACKER_CORS_ORIGINS` and `VITE_API_URL` if you change either development origin, then restart the relevant servers. SQLite defaults to `backend/data/tracker.sqlite3`. Alembic uses the same database configuration as the application and is ready for future revisions. The health endpoint reports API process availability.
+Both apps load environment settings from the repository root. Shell environment variables take precedence over the file. Set `TRACKER_CORS_ORIGINS` and `VITE_API_URL` if you change either development origin, then restart the relevant servers. SQLite defaults to `backend/data/tracker.sqlite3`. Alembic uses the same database configuration as the application. Run `python -m alembic upgrade head` from the activated backend environment after pulling a new revision. The health endpoint reports API process availability.
 
 ## Validate
 
