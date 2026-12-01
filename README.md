@@ -43,7 +43,7 @@ From the repository root:
 
 ```sh
 (cd backend && .venv/bin/python -m pytest)
-(cd frontend && npm run lint && npm run build)
+(cd frontend && npm test && npm run lint && npm run build)
 curl --fail http://localhost:8000/api/health
 ```
 

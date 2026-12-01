@@ -1,10 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Card } from '@/components/ui/card'
 import { WorkoutDuration } from '@/components/workouts/workout-duration'
 import { WorkoutNameDialog } from '@/components/workouts/workout-name-dialog'
 import { WorkoutNavigation } from '@/components/workouts/workout-navigation'
+import { clearRestTimer, loadRestTimer } from '@/lib/rest-timer'
 import { fetchWorkouts, startWorkout, workoutListKey } from '@/lib/workouts'
 import './workout-sessions.css'
 
@@ -15,6 +16,12 @@ export function Workouts() {
   const workouts = useQuery({ queryKey: workoutListKey, queryFn: ({ signal }) => fetchWorkouts(signal), retry: false })
   const active = workouts.data?.find((workout) => workout.status === 'in_progress')
   const history = workouts.data?.filter((workout) => workout.status === 'completed') ?? []
+
+  useEffect(() => {
+    if (!workouts.isSuccess || workouts.isFetching) return
+    const timer = loadRestTimer()
+    if (timer && timer.workoutId !== active?.id) clearRestTimer(timer.workoutId)
+  }, [active?.id, workouts.isSuccess, workouts.isFetching])
 
   return (
     <>

@@ -118,3 +118,28 @@
 .finished-exercise .workout-set-table td { padding-block: 2px; }
 .finished-exercise .workout-set-table tr:last-child td,
 .finished-exercise .workout-set-table tbody tr:last-child th { border-bottom: 0; }
+
+.rest-presets, .workout-rest-timer, .rest-timer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.rest-presets { margin-bottom: 10px; color: var(--muted-foreground); font-size: 13px; }
+.rest-presets > span { margin-right: 4px; }
+.rest-presets .button, .workout-rest-timer .button { min-width: 44px; min-height: 44px; }
+.rest-presets .button[aria-pressed="true"] { border-color: var(--link); background: var(--muted); }
+.workout-rest-timer {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 2;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--card);
+}
+.workout-rest-timer [role="timer"] { color: var(--link); font-size: 21px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.workout-rest-timer strong { color: var(--positive); font-size: 13px; }
+.workout-rest-timer ~ section :is(input, button, a) { scroll-margin-top: calc(5rem + env(safe-area-inset-top, 0px)); }

@@ -4,9 +4,9 @@ import { addWorkoutSet, workoutDetailKey } from '@/lib/workouts'
 import type { WorkoutDetail, WorkoutExercise, WorkoutSet } from '@/lib/workouts'
 import { weightLabel } from './workout-set-row'
 
-type Props = { workoutId: number; entry: WorkoutExercise; blocked: boolean }
+type Props = { workoutId: number; entry: WorkoutExercise; blocked: boolean; onRecorded: () => void }
 
-export function NextWorkoutSet({ workoutId, entry, blocked }: Props) {
+export function NextWorkoutSet({ workoutId, entry, blocked, onRecorded }: Props) {
   const [draft, setDraft] = useState<{ weight?: string; reps?: string }>({})
   const submitting = useRef(false)
   const previous = entry.sets.reduce<WorkoutSet | undefined>((latest, set) => {
@@ -21,6 +21,7 @@ export function NextWorkoutSet({ workoutId, entry, blocked }: Props) {
     mutationKey: detailKey,
     mutationFn: (values: { weight: string; reps: number }) => addWorkoutSet(workoutId, entry.id, values),
     onSuccess: async (saved) => {
+      if (saved.is_completed) onRecorded()
       await queryClient.cancelQueries({ queryKey: detailKey })
       queryClient.setQueryData<WorkoutDetail>(detailKey, (current) => current && ({
         ...current,

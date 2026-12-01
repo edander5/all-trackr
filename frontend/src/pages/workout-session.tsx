@@ -8,6 +8,8 @@ import { AddWorkoutExerciseDialog } from '@/components/workouts/add-workout-exer
 import { NextWorkoutSet } from '@/components/workouts/next-workout-set'
 import { WorkoutDuration } from '@/components/workouts/workout-duration'
 import { WorkoutNameDialog } from '@/components/workouts/workout-name-dialog'
+import { RestPresets, WorkoutRestTimer } from '@/components/workouts/workout-rest-timer'
+import { useRestTimer } from '@/hooks/use-rest-timer'
 import { WorkoutSetRow, weightLabel } from '@/components/workouts/workout-set-row'
 import {
   fetchWorkout, finishWorkout, removeWorkoutExercise, removeWorkoutSet,
@@ -46,6 +48,7 @@ function WorkoutSession({ workout }: { workout: WorkoutDetail }) {
   const detailKey = workoutDetailKey(workout.id)
   const pendingSets = useIsMutating({ mutationKey: detailKey })
   const active = workout.status === 'in_progress'
+  const rest = useRestTimer(workout.id, active)
   const completedSets = workout.exercises.reduce((count, exercise) =>
     count + exercise.sets.filter((set) => set.is_completed).length, 0)
 
@@ -86,6 +89,7 @@ function WorkoutSession({ workout }: { workout: WorkoutDetail }) {
   const finish = useMutation({
     mutationFn: () => finishWorkout(workout.id),
     onSuccess: async (saved) => {
+      rest.dismiss()
       queryClient.setQueryData<WorkoutDetail>(detailKey, (current) => current && ({ ...current, ...saved }))
       setDialog(undefined)
       await refresh()
@@ -152,6 +156,9 @@ function WorkoutSession({ workout }: { workout: WorkoutDetail }) {
             startedAt={workout.started_at} completedAt={workout.completed_at} /></p>
         </header>
       )}
+      {active && <RestPresets duration={rest.duration} onSelect={rest.chooseDuration} />}
+      {rest.timer && <WorkoutRestTimer timer={rest.timer} onComplete={rest.complete}
+        onAdjust={rest.adjust} onDismiss={rest.dismiss} />}
       {active && hasDrafts && <p className="workout-meta">Save or discard pending set changes before finishing.</p>}
       <section className="workout-stack" aria-labelledby="session-exercises-heading">
         <header className="workout-between">
@@ -187,7 +194,7 @@ function WorkoutSession({ workout }: { workout: WorkoutDetail }) {
                     onClick={() => exerciseState.mutate({ id: entry.id, finished: false })}>Reopen</button>
                 )}
               </header>
-              {editable && <NextWorkoutSet workoutId={workout.id} entry={entry} blocked={busy || hasSetDrafts} />}
+              {editable && <NextWorkoutSet workoutId={workout.id} entry={entry} blocked={busy || hasSetDrafts} onRecorded={rest.start} />}
               {entry.sets.length > 0 ? (
                 <table className="workout-set-table" data-active={editable} aria-label={`Sets for ${entry.exercise.name}`}>
                   <thead><tr>
