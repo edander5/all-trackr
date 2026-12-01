@@ -1,0 +1,11 @@
+**
+!Dockerfile
+!Caddyfile
+!package.json
+!package-lock.json
+!index.html
+!vite.config.ts
+!tsconfig.json
+!src/
+!src/**
+!LUCIDE-LICENSE

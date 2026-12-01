@@ -1,4 +1,4 @@
-const apiUrl = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/+$/, '')
+const apiUrl = (import.meta.env.DEV ? import.meta.env.VITE_API_URL || 'http://localhost:8000' : '').replace(/\/+$/, '')
 
 type ApiOptions = { method?: string; body?: object; signal?: AbortSignal }
 

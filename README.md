@@ -48,3 +48,7 @@ curl --fail http://localhost:8000/api/health
 ```
 
 The frontend lint command uses TypeScript's strict type, unused code, and switch fallthrough checks. When serving the production build, configure the static host to serve `index.html` for application routes so direct links work.
+
+## Docker Desktop deployment
+
+The [deployment guide](docs/docker.md) covers copying the existing SQLite data, starting the production stack in WSL2, applying migrations, backups, and private phone access with Tailscale Serve. The local development workflow above remains available.

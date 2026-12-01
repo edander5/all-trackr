@@ -24,7 +24,11 @@ SessionLocal = sessionmaker(bind=engine)
 
 
 def prepare_database_directory() -> None:
-    if url.get_backend_name() == "sqlite" and url.database not in (None, "", ":memory:"):
+    if (
+        url.get_backend_name() == "sqlite"
+        and url.database not in (None, "", ":memory:")
+        and not (url.database.startswith("file:") and url.query.get("uri") == "true")
+    ):
         Path(url.database).parent.mkdir(parents=True, exist_ok=True)
 
 
