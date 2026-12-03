@@ -58,10 +58,17 @@
 .workout-announcement:empty { margin-top: -12px; }
 
 .workout-next-set { display: grid; gap: 8px; }
-.workout-next-set h4, .workout-next-set label { font-size: 13px; font-weight: 650; }
-.workout-next-set-fields { display: grid; grid-template-columns: minmax(0, 7rem) minmax(0, 7rem) auto; align-items: end; gap: 8px; }
-.workout-next-set-fields .button { justify-self: start; }
-.workout-next-set label input { display: block; margin-top: 4px; }
+.workout-next-set h4, .workout-set-field { font-size: 13px; font-weight: 650; }
+.workout-next-set-fields { display: grid; grid-template-columns: minmax(0, 12rem) minmax(0, 12rem) auto; align-items: end; gap: 8px; }
+.workout-next-set-fields[data-bodyweight="true"] { grid-template-columns: minmax(0, 12rem) auto; }
+.workout-next-set-fields > .button { justify-self: start; }
+.workout-stepper { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 4px; }
+.workout-set-field .workout-stepper { margin-top: 4px; }
+.workout-stepper .button { min-height: 44px; width: 44px; padding: 0; }
+.workout-stepper input { appearance: textfield; }
+.workout-stepper input::-webkit-inner-spin-button { appearance: none; }
+.workout-plate-stepper { grid-template-columns: 44px minmax(3ch, auto) 44px; text-align: center; }
+.workout-plate-trigger { justify-self: start; }
 
 .workout-set-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; text-align: left; }
 .workout-set-table th, .workout-set-table td { padding: 3px 4px; border-bottom: 1px solid var(--border); }
@@ -92,8 +99,9 @@
   .workout-panel[data-slot="card"] { padding: 10px; }
   .workout-set-table { font-size: 11px; }
   .workout-set-table th, .workout-set-table td { padding-inline: 2px; }
-  .workout-next-set-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .workout-next-set-fields .button { grid-column: 1 / -1; width: 100%; }
+  .workout-next-set-fields { grid-template-columns: minmax(0, 1fr); }
+  .workout-next-set-fields[data-bodyweight="true"] { grid-template-columns: minmax(0, 1fr); }
+  .workout-next-set-fields > .button { grid-column: 1 / -1; width: 100%; }
   .workout-set-table input[type="number"] { appearance: textfield; }
   .workout-set-table input::-webkit-inner-spin-button { appearance: none; }
 }

@@ -172,6 +172,8 @@ function WorkoutSession({ workout }: { workout: WorkoutDetail }) {
         </Card>}
         {exercises.map((entry) => {
           const editable = active && !entry.is_finished
+          const bodyweight = entry.exercise.equipment === 'Bodyweight'
+          const showWeight = !bodyweight || (!editable && entry.sets.some((set) => Number(set.weight) !== 0))
           const hasSetDrafts = entry.sets.some((set) => dirtySets.has(set.id))
           const stateError = exerciseState.variables?.id === entry.id ? exerciseState.error : null
           return (
@@ -198,12 +200,12 @@ function WorkoutSession({ workout }: { workout: WorkoutDetail }) {
               {entry.sets.length > 0 ? (
                 <table className="workout-set-table" data-active={editable} aria-label={`Sets for ${entry.exercise.name}`}>
                   <thead><tr>
-                    <th scope="col">Set</th><th scope="col">Weight (lbs)</th><th scope="col">Reps</th>
+                    <th scope="col">Set</th>{showWeight && <th scope="col">Weight (lbs)</th>}<th scope="col">Reps</th>
                     {editable && <th scope="col"><span className="sr-only">Actions</span></th>}
                   </tr></thead>
                   {editable ? entry.sets.map((set) => (
                     <WorkoutSetRow key={set.id} workoutId={workout.id} exerciseId={entry.id} set={set}
-                      busy={busy} onDirty={setDirty} onRemove={() => change.mutate(async () => {
+                      busy={busy} bodyweight={bodyweight} onDirty={setDirty} onRemove={() => change.mutate(async () => {
                         await removeWorkoutSet(workout.id, entry.id, set.id)
                         setDirty(set.id, false)
                       })} />
@@ -211,14 +213,14 @@ function WorkoutSession({ workout }: { workout: WorkoutDetail }) {
                     <tbody>{entry.sets.map((set) => (
                       <tr key={set.id}>
                         <th scope="row">{set.set_number}</th>
-                        <td>{weightLabel(set.weight) || '—'}</td><td>{set.reps ?? '—'}</td>
+                        {showWeight && <td>{weightLabel(set.weight) || '—'}</td>}<td>{set.reps ?? '—'}</td>
                       </tr>
                     ))}</tbody>
                   )}
                 </table>
               ) : <p className="workout-meta">No sets recorded.</p>}
               {editable && (
-                <button className="button secondary workout-finish-exercise" disabled={busy || hasSetDrafts}
+                <button className="button workout-finish-exercise" disabled={busy || hasSetDrafts}
                   onClick={() => exerciseState.mutate({ id: entry.id, finished: true })}>
                   <Icon name="check" className="size-4" /> Finish Exercise
                 </button>

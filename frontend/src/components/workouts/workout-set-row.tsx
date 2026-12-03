@@ -9,6 +9,7 @@ type Props = {
   exerciseId: number
   set: WorkoutSet
   busy: boolean
+  bodyweight: boolean
   onDirty: (id: number, dirty: boolean) => void
   onRemove: () => void
 }
@@ -17,7 +18,7 @@ export function weightLabel(weight: string | null) {
   return weight === null ? '' : String(Number(weight))
 }
 
-export function WorkoutSetRow({ workoutId, exerciseId, set, busy, onDirty, onRemove }: Props) {
+export function WorkoutSetRow({ workoutId, exerciseId, set, busy, bodyweight, onDirty, onRemove }: Props) {
   const [draft, setDraft] = useState<{ weight: string; reps: string }>()
   const [error, setError] = useState('')
   const weightInput = useRef<HTMLInputElement>(null)
@@ -51,10 +52,11 @@ export function WorkoutSetRow({ workoutId, exerciseId, set, busy, onDirty, onRem
 
   function save(complete?: boolean) {
     if (mutation.isPending || (!draft && complete === undefined)) return
+    const completing = complete ?? set.is_completed
     const weight = fields.weight || null
     const reps = fields.reps === '' ? null : Number(fields.reps)
-    if (weightInput.current?.validity.badInput || (weight !== null &&
-      (!/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(weight) || Number(weight) > 9_999_999.99))) {
+    if (!bodyweight && (weightInput.current?.validity.badInput || (weight !== null &&
+      (!/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(weight) || Number(weight) > 9_999_999.99)))) {
       setError('Enter a nonnegative weight with up to two decimal places.')
       return
     }
@@ -63,14 +65,16 @@ export function WorkoutSetRow({ workoutId, exerciseId, set, busy, onDirty, onRem
       setError('Enter a positive whole number of reps.')
       return
     }
-    if ((complete ?? set.is_completed) && (weight === null || reps === null)) {
-      setError('Enter weight and reps to complete the set. Use 0 lbs for bodyweight.')
+    if (completing && (reps === null || (!bodyweight && weight === null))) {
+      setError(bodyweight ? 'Enter reps to complete the set.' : 'Enter weight and reps to complete the set.')
       return
     }
 
     setError('')
     mutation.mutate({
-      ...(draft && { weight, reps }),
+      ...(draft && { reps }),
+      ...(!bodyweight && draft && { weight }),
+      ...(bodyweight && completing && set.weight === null && { weight: '0' }),
       ...(complete !== undefined && { is_completed: complete }),
     })
   }
@@ -81,12 +85,12 @@ export function WorkoutSetRow({ workoutId, exerciseId, set, busy, onDirty, onRem
     }}>
       <tr className={set.is_completed ? 'workout-set-completed' : undefined}>
         <th scope="row">{set.set_number}</th>
-        <td>
+        {!bodyweight && <td>
           <input ref={weightInput} type="number" inputMode="decimal" min="0" step="0.01"
             aria-label={`Weight (lbs), set ${set.set_number}`} value={fields.weight}
             disabled={mutation.isPending} onChange={(event) => edit('weight', event.target.value)}
             onKeyDown={(event) => { if (event.key === 'Enter') save() }} />
-        </td>
+        </td>}
         <td>
           <input ref={repsInput} type="number" inputMode="numeric" min="1" step="1"
             aria-label={`Reps, set ${set.set_number}`} value={fields.reps}
@@ -101,7 +105,7 @@ export function WorkoutSetRow({ workoutId, exerciseId, set, busy, onDirty, onRem
         </td>
       </tr>
       {(draft || error || mutation.isPending || !set.is_completed) && (
-        <tr><td colSpan={4}>
+        <tr><td colSpan={bodyweight ? 3 : 4}>
           <div className="workout-set-feedback">
             {error && <p className="exercise-error" role="alert">{error}</p>}
             {mutation.isPending ? <p role="status">Saving set…</p> : (draft || !set.is_completed) && (
