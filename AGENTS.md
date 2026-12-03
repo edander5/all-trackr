@@ -77,3 +77,24 @@ External APIs or MCP servers (including OpenGolfAPI) require inspecting current 
 - Ask one focused question only when an unresolved product choice materially affects correctness or safety. Otherwise choose a straightforward default and state it.
 - Never claim a test, browser check, device check, migration, or deployment succeeded unless it actually ran and succeeded. Explicitly identify sandbox limitations.
 - Keep final reports concise and practical for a solo developer.
+
+## Feature Development Behavior
+
+When I describe a new feature:
+
+1. Inspect relevant existing code.
+2. Determine requirements and dependencies.
+3. Create an internal implementation plan.
+4. Implement the feature unless I explicitly request
+   planning only, or a major decision needs approval.
+5. Run relevant tests and build checks.
+6. Fix issues introduced by the changes.
+7. Review the diff.
+8. Summarize the results and remaining issues.
+
+For major modules, destructive operations, or
+significant architectural changes, present a plan
+for approval before implementation.
+
+Avoid unnecessary questions when existing project
+conventions provide a clear answer.
