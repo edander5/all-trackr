@@ -56,6 +56,10 @@ export function startWorkout(name: string) {
   return apiRequest<Workout>(workoutsPath, { method: 'POST', body: { name } })
 }
 
+export function deleteWorkout(id: number) {
+  return apiRequest<void>(`${workoutsPath}/${id}`, { method: 'DELETE' })
+}
+
 export function renameWorkout(id: number, name: string) {
   return apiRequest<Workout>(`${workoutsPath}/${id}`, { method: 'PATCH', body: { name } })
 }

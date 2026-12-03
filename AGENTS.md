@@ -8,13 +8,29 @@ This file is standing guidance, **not** authorization to implement the roadmap. 
 
 ## Technology and repository discovery
 
-Expected stack (verify in code before relying on it):
-- Backend: Python, FastAPI, Pydantic, SQLAlchemy, Alembic, SQLite, pytest.
-- Frontend: React, TypeScript, Vite, Tailwind CSS, shadcn/ui, TanStack Query.
-- Deployment: separate Docker Compose project with a Caddy-served React build, Caddy `/api` reverse proxy, and a non-public FastAPI service.
-- Development: Ubuntu WSL2 in VS Code on the desktop. The app is also deployed on a Windows laptop using Docker Desktop/WSL2 and privately accessed through Tailscale.
+- Backend: FastAPI, Pydantic, SQLAlchemy, SQLite, and Alembic. API routes live under `/api`. The `/api/health` endpoint reports API process availability.
+- Frontend: React, React Router, TanStack Query, TypeScript, Vite, and Tailwind CSS. The repository includes shadcn/ui generator configuration and local UI components.
+- Local development: Ubuntu WSL2 with VS Code. Vite serves port 5173 and FastAPI runs on port 8000. Both read settings from the repository-root `.env`. Use `VITE_API_URL` and `TRACKER_CORS_ORIGINS` when changing development origins.
+- Deployment: the `all-in-one-tracker` Compose project serves the Vite build through Caddy, with an `index.html` fallback for browser routes and a same-origin `/api` proxy. Caddy binds to `127.0.0.1:8787` by default. FastAPI is reachable on the Compose network and has no published host port. See [the deployment guide](docs/docker.md) for Docker Desktop/WSL2, backups, and private access via Tailscale Serve.
 
-Before making changes, inspect the relevant source, migrations, configuration, tests, README, and deployment docs. Discover and use the repository's actual commands and conventions rather than assuming paths or scripts.
+Before making changes, inspect the relevant source, migrations, configuration, tests, README, and deployment docs.
+
+## Development and validation commands
+
+Use Python 3.12+ and Node.js 22.12+ for the local workflow. Follow [the README](README.md) for environment setup and startup. Create the Python environment at `backend/.venv`, install `backend/requirements.txt` from the repository root, and install frontend dependencies with `(cd frontend && npm ci)`.
+
+Run these commands from the repository root.
+
+| Task | Command |
+| --- | --- |
+| Backend tests | `(cd backend && .venv/bin/python -m pytest)` |
+| Frontend rest-timer tests | `(cd frontend && npm test)` |
+| Frontend lint and type checks | `(cd frontend && npm run lint)` |
+| Frontend production build | `(cd frontend && npm run build)` |
+| Compose configuration validation | `docker compose config --quiet` |
+| Container image builds | `docker compose build` |
+
+Frontend lint runs `tsc --noEmit`, and the production build type-checks and writes to `frontend/dist`. The backend has no standalone lint or build script. Pytest creates its schema in temporary SQLite files. Validate Alembic separately by running `(cd backend && .venv/bin/python -m alembic upgrade head && .venv/bin/python -m alembic current --check-heads)` with `TRACKER_DATABASE_URL` explicitly set to a disposable SQLite file.
 
 ## Product and UX principles
 
@@ -25,17 +41,17 @@ Before making changes, inspect the relevant source, migrations, configuration, t
 - Keep modules independent where practical, and avoid unnecessary dependencies, global state, services, or architectural layers.
 - Do **not** add workout scheduling; it is intentionally out of scope.
 
-## Current functional context — verify in code
+## Current features
 
-Existing work has included the exercise library; workout sessions, set logging, drop sets, and history; finishing/reopening individual exercises; and an automatic between-set rest timer. Do not assume details remain unchanged without inspecting the current implementation.
+Workouts supports an exercise library with search and muscle-group filtering, one active session at a time, set logging, exercise finish and reopen, and read-only completed workout history. Nutrition, Drinks, and Betting have placeholder routes. Golf is on the roadmap.
 
 Workout UX conventions worth preserving unless explicitly changed:
 - Exercise picker rows are tappable; prevent duplicate submissions.
-- The editable **Next Set** form uses weight/reps defaults from the latest completed set of the same exercise in the current workout, while allowing changes and bodyweight (0 lbs).
-- **Add Completed Set** records valid values as a completed set without a separate completion checkbox.
+- The editable **Next Set** form uses weight/reps defaults from the latest completed set for that workout exercise, while allowing changes and bodyweight (0 lbs).
+- **Add Set** records valid values as a completed set without a separate completion checkbox.
 - Finished exercise cards are compact and read-only, with finished exercises below unfinished ones; newly added unfinished exercises appear first.
 - Workout history emphasizes set number, weight, and reps rather than completion-status columns.
-- The rest timer starts after a successful completed-set save and is nonblocking; inspect its actual persistence and lifecycle behavior before altering it.
+- A successful **Add Set** starts or replaces the nonblocking rest timer. Browser `localStorage` stores the workout deadline and the preferred duration (60, 90, or 120 seconds, defaulting to 90). The timer restores on refresh and clears on skip, dismissal, or workout completion.
 
 Planned, **not automatically approved**:
 - Golf Scorecard MVP: course lookup (potentially OpenGolfAPI) with manual fallback, tee selection, 9/18-hole rounds, per-hole stroke entry, score-to-par, and history.
@@ -59,10 +75,10 @@ External APIs or MCP servers (including OpenGolfAPI) require inspecting current 
 ## Data and deployment safety — critical
 
 - Treat the laptop's deployed SQLite data as **production** and irreplaceable personal data. The desktop development database, desktop Docker database, and laptop production database are **separate**; do not assume they are synchronized.
-- The project has used `backend/data/tracker.sqlite3` for development and `deploy-data/tracker.sqlite3` for Docker. Confirm actual paths, Compose mounts, configured URLs, and target environment every time; do not rely on these as permanent invariants.
+- SQLite defaults to `backend/data/tracker.sqlite3` in local development. Docker bind-mounts `./deploy-data` (overridable with `TRACKER_DATA_DIR`) at `/data` and uses `/data/tracker.sqlite3`. Confirm the actual paths, mounts, configured URLs, and target environment before database work.
 - Never delete, reset, replace, or copy over an existing database; run a destructive/backfill migration; or modify production data without explicit approval and a verified backup/rollback plan.
 - Before changes that could alter deployed data, explain the exact target environment and impact. Do not run production migrations or deployments as part of ordinary feature work unless explicitly requested.
-- Preserve the project's existing database-file checks and migration protections. Review Alembic revisions and migration ordering carefully.
+- Docker expects an existing SQLite file and opens it in read/write mode with file creation disabled. The backend container runs `alembic current --check-heads` before starting FastAPI. Apply Docker migrations explicitly with `docker compose run --rm --no-deps backend alembic upgrade head` using the backup and update procedure in the deployment guide.
 - Never execute `docker compose down -v`, broad Docker prune/volume-delete commands, or equivalent destructive cleanup against live data without explicit permission.
 - Do not modify the NFL Research app, its containers, volumes, ports, or database.
 - Do not alter laptop hosting settings, Tailscale Serve, credentials, production volumes, or exposed ports without explicit approval. Keep the backend unexposed and the app private by default.

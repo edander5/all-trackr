@@ -255,3 +255,25 @@ def test_finish_and_reopen_workout_exercise(request_api):
     assert api("PATCH", first, json={"is_finished": False}).status_code == 409
     assert api("PATCH", second, json={"is_finished": True}).status_code == 409
     assert api("GET", workout).json()["exercises"] == [later_first, later_second]
+
+
+def test_delete_completed_workout(request_api, engine):
+    api = request_api
+    workout = start(api)
+    library, exercise = add_exercise(api, workout)
+    set_row = add_set(api, exercise, weight=0, reps=5)
+    assert complete(api, exercise, set_row).status_code == 200
+    assert api("POST", f"{workout}/finish").status_code == 200
+    active = start(api, "Another workout")
+    shared = created(api("POST", f"{active}/exercises", json={"exercise_id": library["id"]}))
+
+    assert api("DELETE", active).status_code == 409
+    assert api("DELETE", workout).status_code == 204
+    assert api("DELETE", workout).status_code == 404
+    assert api("GET", workout).status_code == 404
+    assert api("GET", PATH, params={"status": "completed"}).json() == []
+    assert api("GET", active).json()["exercises"][0]["id"] == shared["id"]
+    assert api("GET", f"/api/exercises/{library['id']}").status_code == 200
+    with engine.connect() as connection:
+        assert connection.scalar(select(func.count()).select_from(WorkoutExercise)) == 1
+        assert connection.scalar(select(func.count()).select_from(WorkoutSet)) == 0

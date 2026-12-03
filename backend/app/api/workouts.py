@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
@@ -126,6 +126,18 @@ def rename_workout(workout_id: int, payload: WorkoutNameInput, db: Database):
     result = WorkoutResponse.model_validate(workout)
     db.commit()
     return result
+
+
+@router.delete("/{workout_id}", status_code=204)
+def delete_workout(workout_id: int, db: Database) -> Response:
+    result = db.execute(delete(WorkoutSession).where(
+        WorkoutSession.id == workout_id, WorkoutSession.status == "completed",
+    ))
+    if not result.rowcount:
+        get_workout(db, workout_id)
+        raise HTTPException(409, "Only completed workouts can be deleted")
+    db.commit()
+    return Response(status_code=204)
 
 
 @router.post("/{workout_id}/exercises", response_model=WorkoutExerciseResponse, status_code=201)

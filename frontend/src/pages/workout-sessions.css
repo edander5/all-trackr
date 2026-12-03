@@ -32,8 +32,9 @@
 .workout-panel h3 { font-weight: 650; }
 .workout-panel .button { min-height: 44px; }
 .workout-empty { align-items: flex-start; gap: 12px; }
-.workout-history-link { display: block; border-radius: 9px; }
-.workout-history-link:hover [data-slot="card"] { border-color: var(--link); }
+.workout-history-link { flex: 1; min-width: 0; border-radius: 4px; }
+.workout-history-link:hover h3 { color: var(--link); }
+.workout-history-link + .workout-remove { min-width: 44px; }
 .workout-back { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 8px; color: var(--link); font-size: 13px; }
 .workout-stack .exercise-error { color: #fca5a5; font-size: 13px; }
 
