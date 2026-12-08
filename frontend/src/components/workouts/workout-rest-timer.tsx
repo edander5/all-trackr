@@ -48,11 +48,14 @@ export function WorkoutRestTimer({ timer, onComplete, onAdjust, onDismiss }: Pro
     <section className="workout-rest-timer" aria-label="Workout rest timer">
       {seconds > 0 ? (
         <>
-          <span role="timer" aria-label="Rest remaining">{countdown}</span>
-          <div className="rest-timer-actions">
-            <button type="button" className="button secondary" aria-label="Add 30 seconds" onClick={() => onAdjust(30)}>+30s</button>
+          <div className="rest-timer-header">
+            <span>Rest Timer</span>
+            {/* <button type="button" className="button secondary" onClick={onDismiss}>Skip</button> */}
+          </div>
+          <div className="rest-timer-adjustments">
             <button type="button" className="button secondary" aria-label="Subtract 15 seconds" onClick={() => onAdjust(-15)}>−15s</button>
-            <button type="button" className="button secondary" onClick={onDismiss}>Skip</button>
+            <span role="timer" aria-label="Rest remaining">{countdown}</span>
+            <button type="button" className="button secondary" aria-label="Add 30 seconds" onClick={() => onAdjust(30)}>+30s</button>
           </div>
         </>
       ) : (

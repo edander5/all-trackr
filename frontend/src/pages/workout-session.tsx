@@ -172,6 +172,12 @@ function WorkoutSession({ workout }: { workout: WorkoutDetail }) {
         </Card>}
         {exercises.map((entry) => {
           const editable = active && !entry.is_finished
+          const repExercise = /^(push|pull)[\s\p{Dash_Punctuation}]*ups?$/iu.exec(entry.exercise.name.trim())?.[1].toLowerCase()
+          const repLabel = repExercise === 'push' ? 'Total Push-Ups' : 'Total:'
+          const totalReps = repExercise
+            ? entry.sets.reduce((total, set) => total + (set.is_completed ? set.reps ?? 0 : 0), 0)
+            : null
+          const metadata = <p className="workout-meta">{entry.exercise.muscle_group}{entry.exercise.equipment && ` · ${entry.exercise.equipment}`}</p>
           const bodyweight = entry.exercise.equipment === 'Bodyweight'
           const showWeight = !bodyweight || (!editable && entry.sets.some((set) => Number(set.weight) !== 0))
           const hasSetDrafts = entry.sets.some((set) => dirtySets.has(set.id))
@@ -181,21 +187,27 @@ function WorkoutSession({ workout }: { workout: WorkoutDetail }) {
               <header className="workout-between">
                 <div>
                   <div className="workout-title-line">
-                    <h3>{entry.exercise.name}</h3>
+                    <h3 className="workout-exercise-title">{entry.exercise.name}</h3>
+                    {editable && <button className="workout-exercise-remove" disabled={busy}
+                      aria-label={`Remove Exercise: ${entry.exercise.name}`} title="Remove Exercise"
+                      onClick={() => { removeExercise.reset(); setDialog({ remove: entry }) }}>
+                      <Icon name="x" className="size-3" />
+                    </button>}
                     {active && entry.is_finished && <span className="workout-indicator">Finished</span>}
                   </div>
-                  <p className="workout-meta">{entry.exercise.muscle_group}{entry.exercise.equipment && ` · ${entry.exercise.equipment}`}</p>
+                  {totalReps === null && metadata}
                 </div>
-                {editable && <button className="button secondary workout-remove" disabled={busy}
-                  aria-label={`Remove Exercise: ${entry.exercise.name}`} title="Remove Exercise"
-                  onClick={() => { removeExercise.reset(); setDialog({ remove: entry }) }}>
-                  <Icon name="x" className="size-4" />
-                </button>}
                 {active && entry.is_finished && (
                   <button className="button secondary" disabled={busy}
                     onClick={() => exerciseState.mutate({ id: entry.id, finished: false })}>Reopen</button>
                 )}
               </header>
+              {totalReps !== null && (
+                <div>
+                  <p className="workout-rep-total"><span>{repLabel}</span><strong>{totalReps}</strong></p>
+                  {metadata}
+                </div>
+              )}
               {editable && <NextWorkoutSet workoutId={workout.id} entry={entry} blocked={busy || hasSetDrafts} onRecorded={rest.start} />}
               {entry.sets.length > 0 ? (
                 <table className="workout-set-table" data-active={editable} aria-label={`Sets for ${entry.exercise.name}`}>
