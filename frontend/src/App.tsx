@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Link, Route, Routes } from 'react-router'
 import { AppLayout } from '@/layouts/app-layout'
 import { modules } from '@/lib/modules'
@@ -7,6 +8,8 @@ import { Workouts } from '@/pages/workouts'
 import { ExerciseLibrary } from '@/pages/exercise-library'
 import { WorkoutSessionPage } from '@/pages/workout-session'
 
+const WorkoutStatsPage = lazy(() => import('@/pages/workout-stats'))
+
 export default function App() {
   return (
     <Routes>
@@ -14,6 +17,7 @@ export default function App() {
         <Route index element={<Dashboard />} />
         <Route path="/workouts" element={<Workouts />} />
         <Route path="/workouts/library" element={<ExerciseLibrary />} />
+        <Route path="/workouts/stats" element={<Suspense fallback={<p role="status">Loading statistics…</p>}><WorkoutStatsPage /></Suspense>} />
         <Route path="/workouts/:workoutId" element={<WorkoutSessionPage />} />
         {modules.filter(({ path }) => path !== '/workouts').map((module) => (
           <Route key={module.path} path={module.path} element={<ModulePage module={module} />} />

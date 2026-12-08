@@ -1,3 +1,4 @@
+import { statsKey } from "@/lib/workout-stats"
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { Card } from '@/components/ui/card'
@@ -29,6 +30,7 @@ export function ExerciseLibrary() {
     setNotice(message)
     setDialog(undefined)
     void queryClient.invalidateQueries({ queryKey: ['exercises'] })
+    void queryClient.invalidateQueries({ queryKey: statsKey })
     // A changed or deleted exercise can disappear from the current filter.
     requestAnimationFrame(() => addButton.current?.focus())
   }

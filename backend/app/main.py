@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.api import exercises, health, workouts
+from app.api import exercises, health, workout_stats, workouts
 from app.core.config import settings
 from app.db.session import engine, prepare_database_directory
 
@@ -32,6 +32,7 @@ app.add_middleware(
 app.include_router(health.router, prefix="/api")
 app.include_router(exercises.router, prefix="/api")
 app.include_router(workouts.router, prefix="/api")
+app.include_router(workout_stats.router, prefix="/api")
 
 
 @app.exception_handler(SQLAlchemyError)

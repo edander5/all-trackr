@@ -5,6 +5,7 @@ export function WorkoutNavigation() {
     <nav className="workout-navigation" aria-label="Workout sections">
       <NavLink to="/workouts" end>Workouts</NavLink>
       <NavLink to="/workouts/library">Exercise Library</NavLink>
+      <NavLink to="/workouts/stats">Stats</NavLink>
     </nav>
   )
 }

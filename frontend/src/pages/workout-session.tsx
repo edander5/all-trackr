@@ -1,3 +1,5 @@
+import { CompletedExerciseStats, CompletedWorkoutStats } from "@/components/workouts/completed-workout-stats"
+import { statsKey } from "@/lib/workout-stats"
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
@@ -89,6 +91,7 @@ function WorkoutSession({ workout }: { workout: WorkoutDetail }) {
   const finish = useMutation({
     mutationFn: () => finishWorkout(workout.id),
     onSuccess: async (saved) => {
+      void queryClient.invalidateQueries({ queryKey: statsKey })
       rest.dismiss()
       queryClient.setQueryData<WorkoutDetail>(detailKey, (current) => current && ({ ...current, ...saved }))
       setDialog(undefined)
@@ -156,6 +159,7 @@ function WorkoutSession({ workout }: { workout: WorkoutDetail }) {
             startedAt={workout.started_at} completedAt={workout.completed_at} /></p>
         </header>
       )}
+      {!active && <CompletedWorkoutStats workoutId={workout.id} />}
       {active && <RestPresets duration={rest.duration} onSelect={rest.chooseDuration} />}
       {rest.timer && <WorkoutRestTimer timer={rest.timer} onComplete={rest.complete}
         onAdjust={rest.adjust} onDismiss={rest.dismiss} />}
@@ -209,6 +213,7 @@ function WorkoutSession({ workout }: { workout: WorkoutDetail }) {
                 </div>
               )}
               {editable && <NextWorkoutSet workoutId={workout.id} entry={entry} blocked={busy || hasSetDrafts} onRecorded={rest.start} />}
+              {!active && <CompletedExerciseStats workoutId={workout.id} entryId={entry.id} />}
               {entry.sets.length > 0 ? (
                 <table className="workout-set-table" data-active={editable} aria-label={`Sets for ${entry.exercise.name}`}>
                   <thead><tr>

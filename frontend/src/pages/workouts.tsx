@@ -1,3 +1,4 @@
+import { statsKey } from "@/lib/workout-stats"
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -26,6 +27,7 @@ export function Workouts() {
   const removal = useMutation({
     mutationFn: deleteWorkout,
     onSuccess: async (_, id) => {
+      void queryClient.invalidateQueries({ queryKey: statsKey })
       await queryClient.cancelQueries({ queryKey: workoutListKey })
       queryClient.removeQueries({ queryKey: workoutDetailKey(id), exact: true })
       queryClient.setQueryData<WorkoutSummary[]>(workoutListKey, (rows) => rows?.filter((row) => row.id !== id))
