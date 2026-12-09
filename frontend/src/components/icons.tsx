@@ -7,6 +7,7 @@ const glyphs = {
   utensils: <><path d="M3 2v7c0 1.1.9 2 2 2h4c1.1 0 2-.9 2-2V2M7 2v20M21 2v20m0-20a5 5 0 0 0-5 5v5h5" /></>,
   wine: <><path d="M8 22h8m-4-7v7M7 8h10M5.8 10a6 6 0 0 0 12.4 0L17 3H7z" /></>,
   ticket: <path d="M4 6h16a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4V8a2 2 0 0 1 2-2ZM13 6v2m0 3v2m0 3v2" />,
+  chevron: <path d="m9 18 6-6-6-6" />,
   check: <path d="m20 6-11 11-5-5" />,
   x: <path d="m18 6-12 12M6 6l12 12" />,
   arrow: <path d="M5 12h14m-7-7 7 7-7 7" />,

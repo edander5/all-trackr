@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
 import { useRef, useState } from 'react'
 import { addWorkoutSet, workoutDetailKey } from '@/lib/workouts'
 import type { WorkoutDetail, WorkoutExercise, WorkoutSet } from '@/lib/workouts'
 import { BarbellPlateDialog } from './barbell-plate-dialog'
-import { weightLabel } from './workout-set-row'
+import { weightLabel } from './edit-workout-set-dialog'
 
 type Props = { workoutId: number; entry: WorkoutExercise; blocked: boolean; onRecorded: () => void }
 
@@ -12,6 +13,7 @@ const maxReps = 2_147_483_647
 
 type SetFieldProps = {
   label: string
+  action?: ReactNode
   value: string
   min: number
   max: number
@@ -20,7 +22,7 @@ type SetFieldProps = {
   onChange: (value: string) => void
 }
 
-function SetField({ label, value, min, max, increment, disabled, onChange }: SetFieldProps) {
+function SetField({ label, action, value, min, max, increment, disabled, onChange }: SetFieldProps) {
   const isWeight = min === 0
   const current = Number(value) || 0
   function adjust(delta: number) {
@@ -30,7 +32,7 @@ function SetField({ label, value, min, max, increment, disabled, onChange }: Set
 
   return (
     <div className="workout-set-field">
-      <span>{label}</span>
+      <div className="workout-set-field-heading"><span>{label}</span>{action}</div>
       <div className="workout-stepper">
         <button type="button" className="button secondary" aria-label={`Decrease ${label}`}
           disabled={disabled || current <= min} onClick={() => adjust(-increment)}>−</button>
@@ -86,17 +88,16 @@ export function NextWorkoutSet({ workoutId, entry, blocked, onRecorded }: Props)
       <h4>Next Set</h4>
       <div className="workout-next-set-fields" data-bodyweight={bodyweight}>
         {!bodyweight && <SetField label="Weight (lbs)" value={weight} min={0} max={maxWeight} increment={5}
-          disabled={record.isPending} onChange={(weight) => setDraft({ ...draft, weight })} />}
+          action={entry.exercise.equipment === 'Barbell' && (
+            <button type="button" className="button secondary workout-plate-trigger" disabled={record.isPending}
+              onClick={() => setShowPlates(true)}>Plate Calculator</button>
+          )} disabled={record.isPending} onChange={(weight) => setDraft({ ...draft, weight })} />}
         <SetField label="Reps" value={reps} min={1} max={maxReps} increment={1}
           disabled={record.isPending} onChange={(reps) => setDraft({ ...draft, reps })} />
         <button type="submit" className="button" disabled={blocked || record.isPending}>
           {record.isPending ? 'Recording…' : 'Add Set'}
         </button>
       </div>
-      {entry.exercise.equipment === 'Barbell' && (
-        <button type="button" className="button secondary workout-plate-trigger" disabled={record.isPending}
-          onClick={() => setShowPlates(true)}>Plate Calculator</button>
-      )}
       {record.isError && <p className="exercise-error" role="alert">{record.error.message}</p>}
     </form>
     {showPlates && <BarbellPlateDialog maxWeight={maxWeight} onClose={() => setShowPlates(false)}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import { Link, NavLink, Outlet, useLocation, useMatch } from 'react-router'
 import { ApiStatus } from '@/components/api-status'
 import { Icon } from '@/components/icons'
 import { modules } from '@/lib/modules'
@@ -16,6 +16,8 @@ function readSidebarPreference() {
 }
 
 export function AppLayout() {
+  const workoutMatch = useMatch('/workouts/:workoutId')
+  const workoutDetail = workoutMatch && !['library', 'stats'].includes(workoutMatch.params.workoutId?.toLowerCase() ?? '')
   const { pathname } = useLocation()
   const [collapsed, setCollapsed] = useState(readSidebarPreference)
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -51,9 +53,9 @@ export function AppLayout() {
   }
 
   return (
-    <div className="app-shell" data-collapsed={collapsed}>
+    <div className="app-shell" data-collapsed={collapsed} data-workout-detail={Boolean(workoutDetail)}>
       <a className="skip-link" href="#main-content">Skip to content</a>
-      <aside
+      {!workoutDetail && <aside
         className="sidebar"
         data-menu-open={mobileOpen}
         onKeyDown={(event) => {
@@ -96,12 +98,12 @@ export function AppLayout() {
             </NavLink>
           ))}
         </nav>
-      </aside>
+      </aside>}
       <div className="main-shell">
-        <header className="topbar">
+        {!workoutDetail && <header className="topbar">
           <div>Tracker <span className="breadcrumb">/ {page?.title ?? 'Page not found'}</span></div>
           <ApiStatus />
-        </header>
+        </header>}
         <main id="main-content" tabIndex={-1} className="main-content">
           <Outlet />
         </main>

@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef } from 'react'
 import type { ReactNode } from 'react'
 
-type Props = { title: string; busy: boolean; onClose: () => void; children: ReactNode }
+type Props = { title: string; className?: string; busy: boolean; onClose: () => void; children: ReactNode }
 
-export function Dialog({ title, busy, onClose, children }: Props) {
+export function Dialog({ title, className, busy, onClose, children }: Props) {
   const titleId = useId()
   const dialog = useRef<HTMLDialogElement>(null)
 
@@ -20,7 +20,7 @@ export function Dialog({ title, busy, onClose, children }: Props) {
   return (
     <dialog
       ref={dialog}
-      className="tracker-dialog"
+      className={className ? `tracker-dialog ${className}` : "tracker-dialog"}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault()

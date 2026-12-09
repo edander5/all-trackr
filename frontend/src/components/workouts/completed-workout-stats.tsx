@@ -1,3 +1,4 @@
+import { Icon } from '@/components/icons'
 import { Card } from '@/components/ui/card'
 import { duration, format, MarkList, Metrics, recordLabels, StatsStatus } from './stats-display'
 import { useWorkoutStats, type WorkoutStats } from '@/lib/workout-stats'
@@ -7,17 +8,21 @@ export function CompletedWorkoutStats({ workoutId }: { workoutId: number }) {
   const query = useWorkoutStats<WorkoutStats>(`workouts/${workoutId}`)
   const stats = query.data
   return <Card className="workout-panel workout-stack">
-    <h2 className="workout-heading">Workout Summary</h2>
-    <StatsStatus pending={query.isPending} error={query.error} retry={() => void query.refetch()} />
-    {stats && <>
-      <Metrics values={[
-        ['Duration', duration(stats.duration_seconds)], ['Exercises', stats.exercise_count],
-        ['Completed sets', stats.set_count], ['Total reps', stats.rep_count], ['Reps per set', format(stats.avg_reps)],
-        ['PRs earned', stats.records.length],
-      ]} />
-      {stats.muscle_groups.length > 0 && <p>Muscle groups · {stats.muscle_groups.join(', ')}</p>}
-      {stats.records.length > 0 && <MarkList items={stats.records} />}
-    </>}
+    <details className="workout-disclosure">
+      <summary><h2 className="workout-heading">Workout Summary</h2><Icon name="chevron" className="size-4" /></summary>
+      <div className="workout-stack">
+        <StatsStatus pending={query.isPending} error={query.error} retry={() => void query.refetch()} />
+        {stats && <>
+          <Metrics values={[
+            ['Duration', duration(stats.duration_seconds)], ['Exercises', stats.exercise_count],
+            ['Completed sets', stats.set_count], ['Total reps', stats.rep_count], ['Reps per set', format(stats.avg_reps)],
+            ['PRs earned', stats.records.length],
+          ]} />
+          {stats.muscle_groups.length > 0 && <p>Muscle groups · {stats.muscle_groups.join(', ')}</p>}
+          {stats.records.length > 0 && <MarkList items={stats.records} />}
+        </>}
+      </div>
+    </details>
   </Card>
 }
 

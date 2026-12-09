@@ -1,24 +1,23 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
-import { Icon } from '@/components/icons'
-import { updateWorkoutSet, workoutDetailKey } from '@/lib/workouts'
+import { Dialog } from '@/components/ui/dialog'
+import { removeWorkoutSet, updateWorkoutSet, workoutDetailKey } from '@/lib/workouts'
 import type { WorkoutDetail, WorkoutSet } from '@/lib/workouts'
 
 type Props = {
   workoutId: number
   exerciseId: number
   set: WorkoutSet
-  busy: boolean
   bodyweight: boolean
   onDirty: (id: number, dirty: boolean) => void
-  onRemove: () => void
+  onClose: () => void
 }
 
 export function weightLabel(weight: string | null) {
   return weight === null ? '' : String(Number(weight))
 }
 
-export function WorkoutSetRow({ workoutId, exerciseId, set, busy, bodyweight, onDirty, onRemove }: Props) {
+export function EditWorkoutSetDialog({ workoutId, exerciseId, set, bodyweight, onDirty, onClose }: Props) {
   const [draft, setDraft] = useState<{ weight: string; reps: string }>()
   const [error, setError] = useState('')
   const weightInput = useRef<HTMLInputElement>(null)
@@ -38,20 +37,31 @@ export function WorkoutSetRow({ workoutId, exerciseId, set, busy, bodyweight, on
           : exercise),
       }))
       setDraft(undefined)
-      onDirty(set.id, false)
+      onClose()
       void queryClient.invalidateQueries({ queryKey: detailKey })
     },
     onError: (failure) => setError(failure.message),
   })
 
+  const removal = useMutation({
+    mutationKey: detailKey,
+    mutationFn: () => removeWorkoutSet(workoutId, exerciseId, set.id),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: detailKey })
+      onClose()
+    },
+  })
+  const busy = mutation.isPending || removal.isPending
+
   function edit(field: 'weight' | 'reps', value: string) {
     setDraft({ ...fields, [field]: value })
     onDirty(set.id, true)
     setError('')
+    removal.reset()
   }
 
   function save(complete?: boolean) {
-    if (mutation.isPending || (!draft && complete === undefined)) return
+    if (busy || (!draft && complete === undefined)) return
     const completing = complete ?? set.is_completed
     const weight = fields.weight || null
     const reps = fields.reps === '' ? null : Number(fields.reps)
@@ -71,6 +81,7 @@ export function WorkoutSetRow({ workoutId, exerciseId, set, busy, bodyweight, on
     }
 
     setError('')
+    removal.reset()
     mutation.mutate({
       ...(draft && { reps }),
       ...(!bodyweight && draft && { weight }),
@@ -79,49 +90,37 @@ export function WorkoutSetRow({ workoutId, exerciseId, set, busy, bodyweight, on
     })
   }
 
+  const message = error || removal.error?.message
   return (
-    <tbody onBlur={(event) => {
-      if (event.target instanceof HTMLInputElement && !event.currentTarget.contains(event.relatedTarget)) save()
-    }}>
-      <tr className={set.is_completed ? 'workout-set-completed' : undefined}>
-        <th scope="row">{set.set_number}</th>
-        {!bodyweight && <td>
+    <Dialog title={`Edit Set ${set.set_number}`} busy={busy} onClose={onClose}>
+      <form className="exercise-form" noValidate onSubmit={(event) => {
+        event.preventDefault()
+        save()
+      }}>
+        {!bodyweight && <label>
+          Weight (lbs)
           <input ref={weightInput} type="number" inputMode="decimal" min="0" step="0.01"
-            aria-label={`Weight (lbs), set ${set.set_number}`} value={fields.weight}
-            disabled={mutation.isPending} onChange={(event) => edit('weight', event.target.value)}
-            onKeyDown={(event) => { if (event.key === 'Enter') save() }} />
-        </td>}
-        <td>
+            value={fields.weight} disabled={busy} onChange={(event) => edit('weight', event.target.value)} />
+        </label>}
+        <label>
+          Reps
           <input ref={repsInput} type="number" inputMode="numeric" min="1" step="1"
-            aria-label={`Reps, set ${set.set_number}`} value={fields.reps}
-            disabled={mutation.isPending} onChange={(event) => edit('reps', event.target.value)}
-            onKeyDown={(event) => { if (event.key === 'Enter') save() }} />
-        </td>
-        <td className="workout-set-remove">
-          <button type="button" className="button secondary workout-remove" onClick={onRemove} disabled={busy || mutation.isPending}
-            aria-label={`Remove Set ${set.set_number}`} title={`Remove Set ${set.set_number}`}>
-            <Icon name="x" className="size-4" />
+            value={fields.reps} disabled={busy} onChange={(event) => edit('reps', event.target.value)} />
+        </label>
+        {message && <p className="exercise-error" role="alert">{message}</p>}
+        <div className="exercise-actions">
+          <button type="button" className="button secondary" disabled={busy} onClick={() => {
+            setError('')
+            removal.mutate()
+          }}>{removal.isPending ? 'Removing…' : 'Remove Set'}</button>
+          <button type="button" className="button secondary" disabled={busy} onClick={onClose}>Cancel</button>
+          {!set.is_completed && <button type="button" className="button secondary" disabled={busy}
+            onClick={() => save(true)}>Complete Set</button>}
+          <button type="submit" className="button" disabled={busy || !draft}>
+            {mutation.isPending ? 'Saving…' : 'Save Set'}
           </button>
-        </td>
-      </tr>
-      {(draft || error || mutation.isPending || !set.is_completed) && (
-        <tr><td colSpan={bodyweight ? 3 : 4}>
-          <div className="workout-set-feedback">
-            {error && <p className="exercise-error" role="alert">{error}</p>}
-            {mutation.isPending ? <p role="status">Saving set…</p> : (draft || !set.is_completed) && (
-              <>
-                {!set.is_completed && <button className="button secondary" disabled={busy} onClick={() => save(true)}>Complete Set</button>}
-                {draft && <button className="button secondary" onClick={() => save()}>Save Set</button>}
-                {draft && <button className="button secondary" onClick={() => {
-                  setDraft(undefined)
-                  setError('')
-                  onDirty(set.id, false)
-                }}>Discard Changes</button>}
-              </>
-            )}
-          </div>
-        </td></tr>
-      )}
-    </tbody>
+        </div>
+      </form>
+    </Dialog>
   )
 }
