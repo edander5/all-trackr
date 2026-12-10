@@ -24,6 +24,9 @@
 .workout-stack { display: grid; gap: 5px; min-width: 0; }
 .workout-stack > section + section { margin-top: 12px; }
 .workout-heading { font-size: 25px; font-weight: 650; letter-spacing: -.035em; }
+section[aria-labelledby="session-exercises-heading"] > header {
+  padding-block: 20px 0px;
+}
 .workout-meta { color: var(--muted-foreground); font-size: 13px; }
 .workout-rep-total {
   display: flex;
@@ -121,7 +124,7 @@
 .active-workout-header .button { min-height: 44px; }
 .active-workout-summary { min-width: 0; overflow-wrap: anywhere; }
 .workout-title-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.workout-exercise-title { min-width: 0; font-size: 20px; line-height: 1.2; }
+.workout-exercise-title { min-width: 0; font-size: 15px; line-height: 1.2; }
 .workout-title-line:has(> .workout-exercise-remove) { flex-wrap: nowrap; }
 .workout-exercise-remove {
   margin-inline-start: auto;
@@ -147,7 +150,7 @@
   font-size: 11px;
 }
 .workout-finish-exercise { justify-self: start; gap: 6px; }
-.workout-panel.finished-exercise[data-slot="card"] { padding: 8px 10px; gap: 4px; }
+.workout-panel.finished-exercise[data-slot="card"] { padding: 4px 10px; gap: 4px; }
 .finished-exercise .workout-set-table th,
 .finished-exercise .workout-set-table td { padding-block: 2px; }
 .finished-exercise .workout-set-table tr:last-child td,
