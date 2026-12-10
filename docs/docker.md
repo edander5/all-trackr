@@ -40,20 +40,23 @@ curl.exe --fail http://127.0.0.1:8787/api/health
 | Stop | `docker compose stop` |
 | Remove containers and network | `docker compose down` |
 | Follow logs | `docker compose logs --tail=100 -f` |
-| Rebuild and start after code changes with no new migration | `docker compose up -d --build --wait` |
+| Deploy updates from GitHub | `./scripts/deploy.sh` |
 
-The SQLite directory stays on disk when you stop or remove the containers. To apply a new migration, stop the stack, take a backup, build the new image, run Alembic explicitly, and start the stack after Alembic succeeds:
+After pushing updates to GitHub, run the deployment wrapper from the existing production checkout in Ubuntu WSL. The first time, bring the wrapper into the laptop checkout with a fast-forward pull after confirming you are on clean `main`.
 
 ```sh
-docker compose stop &&
-  mkdir -m 700 -p "$HOME/tracker-backups" &&
-  python3 scripts/backup_sqlite.py deploy-data/tracker.sqlite3 "$HOME/tracker-backups/tracker-$(date +%Y%m%d-%H%M%S).sqlite3" &&
-  docker compose build &&
-  docker compose run --rm --no-deps backend alembic upgrade head &&
-  docker compose up -d --wait
+./scripts/deploy.sh
 ```
 
-Use the same snapshot command for routine backups. It also works while the containers are running. Keep copies on a separate drive or machine. To restore, create a new directory and snapshot the chosen backup into it as `tracker.sqlite3`, stop Compose, update `TRACKER_DATA_DIR` to the new directory, and run the migration and startup commands. Keep the previous directory for recovery.
+Use the same WSL account, Docker context, and Compose settings as the existing deployment. The wrapper requires Git, Docker Compose, Python 3.10+, curl, and flock. Keep the existing backend container available for mount discovery. A stopped container is fine. The first deployment procedure above covers creating a new stack.
+
+The wrapper locks deployment for the WSL account, checks for a clean `main`, and pulls `origin/main` with fast-forward only. It uses the existing backend container's `/data` bind mount to locate `tracker.sqlite3` and checks that the updated Compose project and database path match. It builds the new images before stopping the application. After stopping, it creates a timestamped SQLite snapshot under `~/tracker-backups/` and checks its integrity before running `alembic upgrade head`. That command runs on every deployment and applies only outstanding revisions. The wrapper checks that Alembic is at head, starts the services, waits for Compose health checks, and checks both the frontend and the proxied API on the published loopback port.
+
+The result includes the previous and new checkout commits and the verified backup path. Open workout history and confirm that a recent workout still shows its sets. The health endpoint reports process availability.
+
+If a step fails before the application stops, fix the reported problem and rerun. A backup, migration, or revision check failure leaves the application stopped. If startup or health verification fails, the wrapper attempts to stop the stack and reports any stop failure. Inspect `docker compose logs` for startup failures and retain the pre-migration backup. A failed SQLite migration can leave partial schema changes, so inspect the database state before retrying or restarting. The printed commits describe the checkout, which may already have advanced during a failed deploy.
+
+For routine backups, run `python3 scripts/backup_sqlite.py SOURCE DESTINATION` with the actual mounted database as the source and a new path outside the checkout as the destination. The snapshot command works while the app is running. Keep copies on a separate drive or machine. For recovery, snapshot the chosen backup into a new directory as `tracker.sqlite3`, stop Compose, and point `TRACKER_DATA_DIR` at the new directory. Use a code revision compatible with the snapshot, or migrate the restored copy with the intended revision before starting it. Keep the previous data directory and backup.
 
 To move to the laptop, stop the source deployment before taking a final snapshot. Transfer the snapshot privately along with a checkout of this repository. Use the transferred snapshot as the source in the first-deployment copy command on the laptop, then apply migrations and start. Use the laptop's own Tailscale URL. Keep the original snapshot as a backup.
 
