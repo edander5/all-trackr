@@ -40,6 +40,11 @@ class Record(BaseModel):
     reps: int
     set_count: int | None = None
     rep_target: int | None = None
+    avg_reps_at_weight: float | None = None
+
+    @property
+    def counts_as_pr(self) -> bool:
+        return not self.baseline or self.record_type == "weight"
 
 
 class Performance(BaseModel):
@@ -277,6 +282,8 @@ class History:
                         completed_at=aware(first.completed_at), date=self.days[first.id], baseline=baseline,
                         set_id=row.set_id if row else None, weight=row.weight if row else None,
                         reps=row.reps if row else total, set_count=None if row else len(rows), rep_target=target,
+                        avg_reps_at_weight=(mean(item.reps for item in rows if item.weight == value)
+                                            if kind == "weight" else None),
                     )
 
 
@@ -302,7 +309,7 @@ def overview(history: Annotated[History, Depends()]):
         avg_exercises_per_workout=ratio(len(entries), count), avg_sets_per_workout=ratio(sets, count),
         avg_reps_per_set=ratio(reps, sets), avg_reps_per_workout=ratio(reps, count),
         avg_sets_per_exercise=ratio(sets, len(entries)),
-        pr_count=sum(not record.baseline and history.includes(record.date) for record in history.records()),
+        pr_count=sum(record.counts_as_pr and history.includes(record.date) for record in history.records()),
         muscle_groups=[group for group in history.groups() if group.workout_count],
     )
 
@@ -408,5 +415,5 @@ def workout_stats(workout_id: int, db: Database, timezone: str = "UTC"):
         workout_id=workout_id, duration_seconds=history.duration(workout_id), exercise_count=len(entries),
         set_count=sets, rep_count=reps, avg_reps=ratio(reps, sets),
         muscle_groups=sorted({rows[0].muscle_group for rows in entries}), exercises=points,
-        records=[row for row in history.records() if row.workout_id == workout_id and not row.baseline],
+        records=[row for row in history.records() if row.workout_id == workout_id and row.counts_as_pr],
     )

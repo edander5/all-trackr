@@ -96,3 +96,72 @@ def test_activity_and_empty_ranges(request_api, history):
     assert request_api("GET", f"{PATH}/overview?timezone=missing").status_code == 422
     assert request_api("GET", f"{PATH}/overview?range=custom").status_code == 422
     assert request_api("GET", f"{PATH}/exercises/999").status_code == 404
+
+
+def test_weight_records_use_full_history_and_reps_at_exact_weight(request_api, history, engine):
+    first, second, third, bench, pull = history
+    with Session(engine) as db:
+        for workout, exercise, weight, reps in [
+            (first, pull, 20, 5), (second, pull, 25, 7), (third, pull, 22, 8),
+        ]:
+            entry = db.query(WorkoutExercise).filter_by(workout_session_id=workout, exercise_id=exercise).one()
+            entry.sets[0].weight = weight
+            entry.sets[0].reps = reps
+        entry = db.query(WorkoutExercise).filter_by(workout_session_id=second, exercise_id=bench).one()
+        for number, weight, reps in [(3, 110, 8), (4, 100, 20), (5, 110, 30)]:
+            completed = number != 5
+            db.add(WorkoutSet(workout_exercise_id=entry.id, set_number=number, weight=weight,
+                              reps=reps, is_completed=completed,
+                              completed_at=entry.workout.completed_at if completed else None))
+        db.commit()
+
+    def weight_records(workout_id):
+        detail = read(request_api, f"workouts/{workout_id}")
+        return {
+            record["exercise_id"]: (record["value"], record["avg_reps_at_weight"])
+            for record in detail["records"] if record["record_type"] == "weight"
+        }
+
+    assert weight_records(first) == {bench: (100, 5), pull: (20, 5)}
+    assert weight_records(second) == {bench: (110, 6.5), pull: (25, 7)}
+    assert weight_records(third) == {}
+
+    # Beating the immediately previous workout still falls short of the older best.
+    with Session(engine) as db:
+        entry = db.query(WorkoutExercise).filter_by(workout_session_id=first, exercise_id=pull).one()
+        entry.sets[0].weight = 30
+        entry = db.query(WorkoutExercise).filter_by(workout_session_id=third, exercise_id=pull).one()
+        entry.sets[0].weight = 27
+        db.commit()
+    assert weight_records(second) == {bench: (110, 6.5)}
+    assert weight_records(third) == {}
+
+
+def test_first_positive_weight_counts_as_baseline_pr(request_api, history, engine):
+    first, second, third, bench, pull = history
+    filters = dict(range="custom", start_date="2025-02-02", end_date="2025-02-02")
+    detail = read(request_api, f"workouts/{first}")
+    record, = detail["records"]
+    assert record["exercise_id"] == bench
+    assert record["record_type"] == "weight"
+    assert record["baseline"] is True
+    assert record["value"] == 100
+    assert record["avg_reps_at_weight"] == 5
+    assert read(request_api, "overview", **filters)["pr_count"] == 1
+
+    with Session(engine) as db:
+        entry = db.query(WorkoutExercise).filter_by(workout_session_id=second, exercise_id=pull).one()
+        for number, weight, reps in [(3, 10, 12), (4, 20, 8), (5, 20, 6)]:
+            db.add(WorkoutSet(workout_exercise_id=entry.id, set_number=number, weight=weight,
+                              reps=reps, is_completed=True, completed_at=entry.workout.completed_at))
+        db.commit()
+
+    detail = read(request_api, f"workouts/{second}")
+    baseline, = [record for record in detail["records"] if record["baseline"]]
+    assert baseline["exercise_id"] == pull
+    assert baseline["record_type"] == "weight"
+    assert baseline["value"] == 20
+    assert baseline["avg_reps_at_weight"] == 7
+    assert any(record["exercise_id"] == bench and record["record_type"] == "weight"
+               and not record["baseline"] for record in detail["records"])
+    assert read(request_api, f"workouts/{third}")["records"] == []

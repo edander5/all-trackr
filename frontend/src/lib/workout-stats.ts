@@ -9,6 +9,7 @@ export type RecordMark = {
   exercise_id: number; exercise_name: string; record_type: string; workout_id: number
   date: string; value: number; unit: string; baseline: boolean; weight: number | null
   reps: number; set_count: number | null
+  avg_reps_at_weight: number | null
 }
 export type Performance = {
   workout_id: number; workout_name: string; workout_exercise_id: number; exercise_id: number
