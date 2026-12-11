@@ -78,6 +78,30 @@ class LibraryExerciseResponse(BaseModel):
     equipment: Equipment | None
 
 
+class IntervalInput(BaseModel):
+    client_run_id: Annotated[str, Field(min_length=1, max_length=64)]
+    work_seconds: Annotated[int, Field(strict=True, ge=1, le=3600)]
+    rest_seconds: Annotated[int, Field(strict=True, ge=1, le=3600)]
+    planned_rounds: Annotated[int, Field(strict=True, ge=1, le=999)]
+    completed_rounds: Reps
+    elapsed_seconds: Reps
+    weight: Weight | None = None
+
+    @model_validator(mode="after")
+    def check_rounds(self):
+        cycle = self.work_seconds + self.rest_seconds
+        if (self.elapsed_seconds > cycle * self.planned_rounds or
+                (self.elapsed_seconds + self.rest_seconds) // cycle != self.completed_rounds):
+            raise ValueError("Elapsed time does not match completed rounds")
+        return self
+
+
+class IntervalResponse(IntervalInput):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    completed_at: UtcTimestamp
+
+
 class WorkoutExerciseResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -87,6 +111,7 @@ class WorkoutExerciseResponse(BaseModel):
     is_finished: bool
     finished_at: UtcTimestamp | None
     exercise: LibraryExerciseResponse
+    intervals: list[IntervalResponse]
     sets: list[WorkoutSetResponse]
 
 

@@ -277,3 +277,39 @@ def test_delete_completed_workout(request_api, engine):
     with engine.connect() as connection:
         assert connection.scalar(select(func.count()).select_from(WorkoutExercise)) == 1
         assert connection.scalar(select(func.count()).select_from(WorkoutSet)) == 0
+
+
+def test_interval_workout(request_api):
+    api = request_api
+    workout = start(api)
+    _, entry = add_exercise(api, workout)
+    path = entry + "/intervals"
+    data = dict(client_run_id="test", work_seconds=10, rest_seconds=20, planned_rounds=10,
+                completed_rounds=10, elapsed_seconds=300)
+    assert api("POST", path, json={**data, "elapsed_seconds": 260}).status_code == 422
+    row = created(api("POST", path, json=data))
+    assert created(api("POST", path + "?finish=true", json=data)) == row
+    exercise = api("GET", workout).json()["exercises"][0]
+    assert exercise["is_finished"] and exercise["intervals"] == [row]
+    assert api("POST", workout + "/finish").status_code == 200
+    assert api("DELETE", path + "/" + str(row["id"])).status_code == 409
+    stats = api("GET", workout.replace("/api/", "/api/workout-stats/")).json()
+    assert stats["exercise_count"] == 1 and stats["muscle_groups"] == ["Chest"]
+    assert stats["rep_count"] == 0 and stats["records"] == []
+
+
+def test_mixed_interval_workout(request_api):
+    api = request_api
+    workout = start(api)
+    _, entry = add_exercise(api, workout)
+    add_set(api, entry, weight=50, reps=8, is_completed=True)
+    path = entry + "/intervals"
+    data = dict(client_run_id="partial", work_seconds=10, rest_seconds=20, planned_rounds=10,
+                completed_rounds=2, elapsed_seconds=65, weight=100)
+    row = created(api("POST", path, json=data))
+    assert api("DELETE", path + "/" + str(row["id"])).status_code == 204
+    created(api("POST", path, json=data))
+    assert api("POST", workout + "/finish").status_code == 200
+    stats = api("GET", workout.replace("/api/", "/api/workout-stats/")).json()
+    assert stats["exercise_count"] == stats["set_count"] == 1
+    assert stats["rep_count"] == 8 and stats["exercises"][0]["volume"] == 400

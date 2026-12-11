@@ -189,7 +189,7 @@ class History:
                    WorkoutSession.completed_at, WorkoutExercise.id.label("entry_id"),
                    Exercise.id.label("exercise_id"), Exercise.name.label("exercise_name"),
                    Exercise.muscle_group, Exercise.equipment, WorkoutSet.id.label("set_id"),
-                   WorkoutSet.weight, WorkoutSet.reps)
+                   WorkoutSet.weight, WorkoutSet.reps, WorkoutExercise.intervals.any().label("timed"))
             .outerjoin(WorkoutExercise, entries)
             .outerjoin(Exercise, Exercise.id == WorkoutExercise.exercise_id)
             .outerjoin(WorkoutSet, and_(WorkoutSet.workout_exercise_id == WorkoutExercise.id,
@@ -201,12 +201,15 @@ class History:
         )
         if exercise_id is not None:
             query = query.where(WorkoutSet.id.is_not(None))
+        self.trained = {}
         self.sessions = {}
         self.entries = defaultdict(list)
         self.days = {}
         for row in db.execute(query):
             self.sessions[row.id] = row
             self.days[row.id] = aware(row.completed_at).astimezone(self.zone).date()
+            if row.timed or row.set_id is not None:
+                self.trained[row.entry_id] = row
             if row.set_id is not None:
                 self.entries[row.entry_id].append(row)
         start_date = start_date or min(self.days.values(), default=None)
@@ -224,8 +227,8 @@ class History:
 
     def groups(self):
         trained = defaultdict(set)
-        for rows in self.entries.values():
-            trained[rows[0].muscle_group].add(rows[0].id)
+        for row in self.trained.values():
+            trained[row.muscle_group].add(row.id)
         result = []
         for group, ids in trained.items():
             last = max(self.days[key] for key in ids)
@@ -306,7 +309,7 @@ def overview(history: Annotated[History, Depends()]):
     return Overview(
         window=history.window, workout_count=count, workouts_per_week=ratio(count * 7, history.day_count),
         avg_duration_seconds=average(history.duration(key) for key in history.selected),
-        avg_exercises_per_workout=ratio(len(entries), count), avg_sets_per_workout=ratio(sets, count),
+        avg_exercises_per_workout=ratio(sum(r.id in history.selected for r in history.trained.values()), count), avg_sets_per_workout=ratio(sets, count),
         avg_reps_per_set=ratio(reps, sets), avg_reps_per_workout=ratio(reps, count),
         avg_sets_per_exercise=ratio(sets, len(entries)),
         pr_count=sum(record.counts_as_pr and history.includes(record.date) for record in history.records()),
@@ -411,9 +414,10 @@ def workout_stats(workout_id: int, db: Database, timezone: str = "UTC"):
     points = [history.performance(rows) for rows in entries]
     sets = sum(point.set_count for point in points)
     reps = sum(point.total_reps for point in points)
+    trained = [r for r in history.trained.values() if r.id == workout_id]
     return WorkoutStats(
-        workout_id=workout_id, duration_seconds=history.duration(workout_id), exercise_count=len(entries),
+        workout_id=workout_id, duration_seconds=history.duration(workout_id), exercise_count=len(trained),
         set_count=sets, rep_count=reps, avg_reps=ratio(reps, sets),
-        muscle_groups=sorted({rows[0].muscle_group for rows in entries}), exercises=points,
+        muscle_groups=sorted({r.muscle_group for r in trained}), exercises=points,
         records=[row for row in history.records() if row.workout_id == workout_id and row.counts_as_pr],
     )

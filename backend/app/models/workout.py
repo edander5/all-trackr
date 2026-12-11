@@ -63,6 +63,7 @@ class WorkoutExercise(Base):
 
     workout: Mapped[WorkoutSession] = relationship(back_populates="exercises")
     exercise: Mapped[Exercise] = relationship()
+    intervals: Mapped[list["WorkoutInterval"]] = relationship(cascade="all, delete-orphan", order_by="WorkoutInterval.id")
     sets: Mapped[list["WorkoutSet"]] = relationship(
         back_populates="workout_exercise", cascade="all, delete-orphan", order_by="WorkoutSet.set_number",
     )
@@ -91,3 +92,18 @@ class WorkoutSet(Base):
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     workout_exercise: Mapped[WorkoutExercise] = relationship(back_populates="sets")
+
+
+class WorkoutInterval(Base):
+    __tablename__ = "workout_intervals"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    workout_exercise_id: Mapped[int] = mapped_column(ForeignKey("workout_exercises.id", ondelete="CASCADE"), index=True)
+    client_run_id: Mapped[str] = mapped_column(String(64), unique=True)
+    work_seconds: Mapped[int]
+    rest_seconds: Mapped[int]
+    planned_rounds: Mapped[int]
+    completed_rounds: Mapped[int]
+    elapsed_seconds: Mapped[int]
+    weight: Mapped[Decimal | None] = mapped_column(Numeric(9, 2))
+    completed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

@@ -7,9 +7,9 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.db.session import get_session
 from app.models.exercise import Exercise, utc_now
-from app.models.workout import ACTIVE_WORKOUT_INDEX, WorkoutExercise, WorkoutSession, WorkoutSet
+from app.models.workout import ACTIVE_WORKOUT_INDEX, WorkoutInterval, WorkoutExercise, WorkoutSession, WorkoutSet
 from app.schemas.workout import (
-    WorkoutDetail, WorkoutExerciseCreate, WorkoutExerciseResponse, WorkoutExerciseUpdate, WorkoutNameInput,
+    IntervalInput, IntervalResponse, WorkoutDetail, WorkoutExerciseCreate, WorkoutExerciseResponse, WorkoutExerciseUpdate, WorkoutNameInput,
     WorkoutResponse, WorkoutSetCreate, WorkoutSetResponse, WorkoutSetUpdate, WorkoutStatus,
     WorkoutSummary,
 )
@@ -110,6 +110,7 @@ def workout_detail(workout_id: int, db: Database):
         select(WorkoutSession).where(WorkoutSession.id == workout_id).options(
             joinedload(WorkoutSession.exercises).joinedload(WorkoutExercise.exercise),
             joinedload(WorkoutSession.exercises).joinedload(WorkoutExercise.sets),
+            joinedload(WorkoutSession.exercises).selectinload(WorkoutExercise.intervals),
         )
     ).unique().one_or_none()
     if workout is None:
@@ -175,8 +176,8 @@ def update_exercise(workout_id: int, workout_exercise_id: int, payload: WorkoutE
         completed_set = db.scalar(select(WorkoutSet.id).where(
             WorkoutSet.workout_exercise_id == entry.id, WorkoutSet.is_completed.is_(True),
         ).limit(1))
-        if completed_set is None:
-            raise HTTPException(409, "Complete at least one set before finishing this exercise")
+        if completed_set is None and not entry.intervals:
+            raise HTTPException(409, "Complete at least one set or interval before finishing this exercise")
         entry.finished_at = utc_now()
     else:
         entry.finished_at = None
@@ -257,8 +258,11 @@ def finish_workout(workout_id: int, db: Database):
     has_completed_set = db.scalar(select(WorkoutSet.id).join(WorkoutExercise).where(
         WorkoutExercise.workout_session_id == workout_id, WorkoutSet.is_completed.is_(True),
     ).limit(1))
-    if has_completed_set is None:
-        raise HTTPException(409, "Complete at least one set before finishing the workout")
+    if has_completed_set is None and not db.scalar(
+        select(WorkoutExercise.id).where(WorkoutExercise.workout_session_id == workout_id,
+                                         WorkoutExercise.intervals.any()).limit(1)
+    ):
+        raise HTTPException(409, "Complete at least one set or interval before finishing the workout")
     workout = get_workout(db, workout_id)
     workout.status = "completed"
     workout.completed_at = utc_now()
@@ -266,3 +270,36 @@ def finish_workout(workout_id: int, db: Database):
     result = WorkoutResponse.model_validate(workout)
     db.commit()
     return result
+
+
+@router.post("/{workout_id}/exercises/{entry_id}/intervals", response_model=IntervalResponse, status_code=201)
+def save_interval(workout_id: int, entry_id: int, payload: IntervalInput, db: Database, finish: bool = False):
+    lock_active_workout(db, workout_id)
+    entry = get_workout_exercise(db, workout_id, entry_id)
+    row = db.scalar(select(WorkoutInterval).where(WorkoutInterval.client_run_id == payload.client_run_id))
+    if row:
+        if row.workout_exercise_id != entry_id or IntervalInput.model_validate(row, from_attributes=True) != payload:
+            raise HTTPException(409, "This timer was already saved with different details")
+    else:
+        if entry.is_finished:
+            raise HTTPException(409, "Reopen this exercise first")
+        row = WorkoutInterval(workout_exercise_id=entry_id, **payload.model_dump())
+        db.add(row)
+    if finish and not entry.is_finished:
+        entry.finished_at = utc_now()
+    db.flush()
+    result = IntervalResponse.model_validate(row)
+    db.commit()
+    return result
+
+
+@router.delete("/{workout_id}/exercises/{entry_id}/intervals/{interval_id}", status_code=204)
+def delete_interval(workout_id: int, entry_id: int, interval_id: int, db: Database):
+    lock_active_workout(db, workout_id)
+    get_editable_exercise(db, workout_id, entry_id)
+    row = db.get(WorkoutInterval, interval_id)
+    if not row or row.workout_exercise_id != entry_id:
+        raise HTTPException(404, "Interval not found")
+    db.delete(row)
+    db.commit()
+    return Response(status_code=204)
