@@ -31,6 +31,7 @@ export type WorkoutExercise = {
   is_finished: boolean
   finished_at: string | null
   exercise: Pick<Exercise, 'id' | 'name' | 'muscle_group' | 'equipment'>
+  intervals: { id: number; work_seconds: number; rest_seconds: number; completed_rounds: number; weight: string | null }[]
   sets: WorkoutSet[]
 }
 

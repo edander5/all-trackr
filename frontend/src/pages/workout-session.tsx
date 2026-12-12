@@ -1,3 +1,4 @@
+import { Intervals } from "@/components/workouts/interval"
 import { CompletedExerciseStats, CompletedWorkoutStats } from "@/components/workouts/completed-workout-stats"
 import { statsKey } from "@/lib/workout-stats"
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -51,6 +52,7 @@ function WorkoutSession({ workout }: { workout: WorkoutDetail }) {
   const pendingSets = useIsMutating({ mutationKey: detailKey })
   const active = workout.status === 'in_progress'
   const rest = useRestTimer(workout.id, active)
+  const rounds = workout.exercises.reduce((n, e) => n + e.intervals.reduce((sum, i) => sum + i.completed_rounds, 0), 0)
   const completedSets = workout.exercises.reduce((count, exercise) =>
     count + exercise.sets.filter((set) => set.is_completed).length, 0)
 
@@ -166,13 +168,13 @@ function WorkoutSession({ workout }: { workout: WorkoutDetail }) {
         </header>
         <div className="workout-announcement" role="status">{addedExercise}</div>
         {!workout.exercises.length && <Card className="workout-panel">
-          <p className="workout-meta">Add an exercise from your library to log your first set.</p>
+          <p className="workout-meta">Add an exercise from your library to log sets or start intervals.</p>
         </Card>}
         {exercises.map((entry) => {
           const editable = active && !entry.is_finished
           const repExercise = /^(push|pull)[\s\p{Dash_Punctuation}]*ups?$/iu.exec(entry.exercise.name.trim())?.[1].toLowerCase()
           const repLabel = repExercise === 'push' ? 'Total Push-Ups' : 'Total:'
-          const totalReps = repExercise
+          const totalReps = repExercise && (entry.sets.length || !entry.intervals.length)
             ? entry.sets.reduce((total, set) => total + (set.is_completed ? set.reps ?? 0 : 0), 0)
             : null
           const metadata = <p className="workout-meta">{entry.exercise.muscle_group}{entry.exercise.equipment && ` · ${entry.exercise.equipment}`}</p>
@@ -190,8 +192,9 @@ function WorkoutSession({ workout }: { workout: WorkoutDetail }) {
                   {metadata}
                 </div>
               )}
+              <Intervals workout={workout.id} entry={entry} editable={editable} blocked={busy || hasDrafts} dismissRest={rest.dismiss} refresh={refresh} />
               {editable && <NextWorkoutSet workoutId={workout.id} entry={entry} blocked={busy || hasSetDrafts} onRecorded={rest.start} />}
-              {!active && <CompletedExerciseStats workoutId={workout.id} entryId={entry.id} />}
+              {!active && entry.sets.length > 0 && <CompletedExerciseStats workoutId={workout.id} entryId={entry.id} />}
               {entry.sets.length > 0 ? (
                 <table className="workout-set-table" aria-label={`Sets for ${entry.exercise.name}`}>
                   <thead><tr>
@@ -220,7 +223,7 @@ function WorkoutSession({ workout }: { workout: WorkoutDetail }) {
                     )
                   })}</tbody>
                 </table>
-              ) : <p className="workout-meta">No sets recorded.</p>}
+              ) : entry.intervals.length ? null : <p className="workout-meta">No sets recorded.</p>}
               {editable && (
                 <button className="button workout-finish-exercise" disabled={busy || hasSetDrafts}
                   onClick={() => exerciseState.mutate({ id: entry.id, finished: true })}>
@@ -256,7 +259,14 @@ function WorkoutSession({ workout }: { workout: WorkoutDetail }) {
               ) : (
                 <details key={workout.status} className="workout-disclosure">
                   <summary>
-                    <h3 className="workout-exercise-title">{entry.exercise.name}</h3>
+                    <h3 className="workout-exercise-title">
+                      {entry.exercise.name}
+                      {entry.intervals.length > 0 && (
+                        <span className="workout-meta"> ({entry.intervals.map(interval =>
+                          `${interval.work_seconds}s on / ${interval.rest_seconds}s off × ${interval.completed_rounds}`
+                        ).join(', ')})</span>
+                      )}
+                    </h3>
                     <Icon name="chevron" className="size-4" />
                   </summary>
                   {details}
@@ -295,20 +305,20 @@ function WorkoutSession({ workout }: { workout: WorkoutDetail }) {
         <Dialog title="Finish Workout" busy={finish.isPending} onClose={() => setDialog(undefined)}>
           <div className="workout-stack">
             <p><strong>{workout.name}</strong></p>
-            <p className="workout-meta">{workout.exercises.length} exercises · {completedSets} completed sets · <WorkoutDuration startedAt={workout.started_at} /></p>
-            {!completedSets && <p className="exercise-error">Complete at least one set before finishing the workout.</p>}
+            <p className="workout-meta">{workout.exercises.length} exercises · {completedSets} completed sets · {rounds} timed rounds · <WorkoutDuration startedAt={workout.started_at} /></p>
+            {(!completedSets && !rounds) && <p className="exercise-error">Complete at least one set or interval before finishing the workout.</p>}
             {finish.error && <p className="exercise-error" role="alert">{finish.error.message}</p>}
           </div>
           <div className="exercise-actions">
             <button className="button secondary" disabled={finish.isPending} onClick={() => setDialog(undefined)}>Cancel</button>
-            <button className="button" disabled={!completedSets || finish.isPending || busy || hasDrafts}
+            <button className="button" disabled={(!completedSets && !rounds) || finish.isPending || busy || hasDrafts}
               onClick={() => finish.mutate()}>{finish.isPending ? 'Finishing…' : 'Finish Workout'}</button>
           </div>
         </Dialog>
       )}
       {active && typeof dialog === 'object' && 'remove' in dialog && (
         <Dialog title="Remove Exercise" busy={removeExercise.isPending} onClose={() => setDialog(undefined)}>
-          <p>Remove “{dialog.remove.exercise.name}” and its sets from this workout?</p>
+          <p>Remove “{dialog.remove.exercise.name}” and its sets and intervals from this workout?</p>
           {removeExercise.error && <p className="exercise-error" role="alert">{removeExercise.error.message}</p>}
           <div className="exercise-actions">
             <button className="button secondary" autoFocus disabled={removeExercise.isPending} onClick={() => setDialog(undefined)}>Cancel</button>

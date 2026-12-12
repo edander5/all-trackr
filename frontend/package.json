@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "test": "node --experimental-strip-types tests/rest-timer.test.mjs",
+    "test": "node --experimental-strip-types tests/rest-timer.test.mjs && node --experimental-strip-types tests/intervals.test.mjs",
     "lint": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
