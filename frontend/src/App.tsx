@@ -8,6 +8,7 @@ import { Workouts } from '@/pages/workouts'
 import { ExerciseLibrary } from '@/pages/exercise-library'
 import { WorkoutSessionPage } from '@/pages/workout-session'
 
+const GolfPage = lazy(() => import('@/features/golf/golf-page'))
 const WorkoutStatsPage = lazy(() => import('@/pages/workout-stats'))
 
 export default function App() {
@@ -19,7 +20,8 @@ export default function App() {
         <Route path="/workouts/library" element={<ExerciseLibrary />} />
         <Route path="/workouts/stats" element={<Suspense fallback={<p role="status">Loading statistics…</p>}><WorkoutStatsPage /></Suspense>} />
         <Route path="/workouts/:workoutId" element={<WorkoutSessionPage />} />
-        {modules.filter(({ path }) => path !== '/workouts').map((module) => (
+        <Route path="/golf" element={<Suspense fallback={<p role="status">Loading Golf…</p>}><GolfPage /></Suspense>} />
+        {modules.filter(({ placeholder }) => placeholder).map((module) => (
           <Route key={module.path} path={module.path} element={<ModulePage module={module} />} />
         ))}
         <Route path="*" element={

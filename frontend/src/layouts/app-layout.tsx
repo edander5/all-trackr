@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation, useMatch } from 'react-router'
+import { Link, matchPath, NavLink, Outlet, useLocation, useMatch } from 'react-router'
 import { ApiStatus } from '@/components/api-status'
 import { Icon } from '@/components/icons'
 import { modules } from '@/lib/modules'
 
-const navigation = [{ path: '/', title: 'Dashboard', icon: 'dashboard' as const }, ...modules]
+const navigation = [{ path: '/', title: 'Dashboard', icon: 'dashboard' as const, end: true }, ...modules.map(module => ({ ...module, end: module.placeholder }))]
 const sidebarPreference = 'all-in-one-tracker-sidebar-collapsed'
 
 function readSidebarPreference() {
@@ -22,8 +22,7 @@ export function AppLayout() {
   const [collapsed, setCollapsed] = useState(readSidebarPreference)
   const [mobileOpen, setMobileOpen] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
-  const currentPath = pathname.replace(/\/$/, '') || '/'
-  const page = navigation.find(({ path }) => path === currentPath || (path === '/workouts' && currentPath.startsWith('/workouts/')))
+  const page = navigation.find(({ path, end }) => matchPath({ path, end }, pathname))
 
   useEffect(() => {
     setMobileOpen(false)
@@ -90,8 +89,8 @@ export function AppLayout() {
         </button>
         <p className="nav-label" aria-hidden="true">Workspace</p>
         <nav id="workspace-navigation" className="workspace-nav" aria-label="Main navigation">
-          {navigation.map(({ path, title, icon }) => (
-            <NavLink key={path} to={path} end={path !== '/workouts'} className="sidebar-link" aria-label={title}
+          {navigation.map(({ path, title, icon, end }) => (
+            <NavLink key={path} to={path} end={end} className="sidebar-link" aria-label={title}
               title={title} onClick={closeMobileMenu}>
               <Icon name={icon} className="size-4 shrink-0" />
               <span className="nav-text">{title}</span>

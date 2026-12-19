@@ -1,6 +1,6 @@
 # Golf Scorecard MVP
 
-**Status — Planned.** No phase has been implemented, tested or deployed.
+**Status — Phase 1 implemented and verified locally.** No deployment.
 
 ## How to work one phase at a time
 
@@ -10,7 +10,7 @@ Replace the phase number as needed. Follow [project instructions](../AGENTS.md).
 
 | Phase | Prerequisites | Status |
 | --- | --- | --- |
-| 1. Feature structure and navigation | None | Planned |
+| 1. Feature structure and navigation | None | Verified locally |
 | 2. Database and backend | 1 | Planned |
 | 3. Course management | 2 | Planned |
 | 4. Round lifecycle and scoring | 3 | Planned |
@@ -30,10 +30,10 @@ Replace the phase number as needed. Follow [project instructions](../AGENTS.md).
 
 ## Phase 1 — Feature structure and navigation
 
-- [ ] Keep one FastAPI application, SQLite database, React frontend and existing Compose deployment. Group Golf code under `backend/app/features/golf/` and `frontend/src/features/golf/`. Leave Workouts in place.
-- [ ] Reuse the database session, configuration, API client, TanStack Query, shared UI and mobile styling. Keep domain rules local to Golf. Add files as needed.
-- [ ] Distinguish placeholder modules from implemented modules in the registry. Add Golf after Workouts on the dashboard and in navigation. Generalize nested breadcrumbs and active links while preserving the workout session layout.
-- [ ] Lazy-load the Golf route at `/golf`. Add child pages as their phases land.
+- [x] Keep one FastAPI application, SQLite database, React frontend and existing Compose deployment. Group Golf code under `backend/app/features/golf/` and `frontend/src/features/golf/`. Leave Workouts in place.
+- [x] Reuse the database session, configuration, API client, TanStack Query, shared UI and mobile styling. Keep domain rules local to Golf. Add files as needed.
+- [x] Distinguish placeholder modules from implemented modules in the registry. Add Golf after Workouts on the dashboard and in navigation. Generalize nested breadcrumbs and active links while preserving the workout session layout.
+- [x] Lazy-load the Golf route at `/golf`. Add child pages as their phases land.
 
 **Verify** — Open Golf from desktop and mobile navigation and by direct URL. Check Workouts detail, library, stats, placeholder pages and unknown routes. Run frontend checks.
 
@@ -118,3 +118,4 @@ Append a row after each work session. Distinguish implementation, verification a
 
 | Date | Phase | Work completed | Checks and results | Remaining work or blockers |
 | --- | --- | --- | --- | --- |
+| 2026-12-12 | 1 | Added Golf feature directories, dashboard and navigation entry, registry flags and lazy landing page. Reused shared UI. No data access needed yet. | Frontend tests (7), lint and build passed. Headless Chrome at 1280 and 375 px verified navigation, direct Golf URL, Workouts detail layout, library, stats, placeholders and unknown routes with mocked API errors. | No Phase 1 blockers. Live data and physical devices untested. No deployment. |
