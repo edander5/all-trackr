@@ -1,0 +1,25 @@
+html[data-session-recheck] #root { visibility: hidden; }
+.account-shell {
+  min-height: 100dvh;
+  display: grid;
+  place-content: center;
+  padding: 1rem;
+}
+.account-card {
+  width: min(28rem, calc(100vw - 2rem));
+  padding: clamp(1rem, 4vw, 1.75rem);
+}
+.account-card h1 { font-size: 1.4rem; font-weight: 700; }
+.account-card h2 { margin-block: 0.7rem; font-weight: 600; }
+.account-form { display: grid; gap: 0.85rem; max-width: 26rem; }
+.account-form label { display: grid; gap: 0.35rem; }
+.account-form input {
+  min-height: 44px;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+  background: var(--background);
+  font-size: 1rem;
+}
+.account-form .button, .account-actions .button { min-height: 44px; }
+.account-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.85rem; }

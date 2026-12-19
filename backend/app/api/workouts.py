@@ -1,11 +1,9 @@
-from typing import Annotated
-
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Response
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
-from app.db.session import get_session
+from app.core.auth import CurrentUser, Database
 from app.models.exercise import Exercise, utc_now
 from app.models.workout import ACTIVE_WORKOUT_INDEX, WorkoutInterval, WorkoutExercise, WorkoutSession, WorkoutSet
 from app.schemas.workout import (
@@ -15,27 +13,26 @@ from app.schemas.workout import (
 )
 
 router = APIRouter(prefix="/workouts", tags=["Workouts"])
-Database = Annotated[Session, Depends(get_session)]
 ACTIVE_CONFLICT = "A workout is already in progress. Continue it from Workouts."
 
 
-def get_workout(db: Session, workout_id: int) -> WorkoutSession:
-    workout = db.get(WorkoutSession, workout_id)
+def get_workout(db: Session, workout_id: int, owner_id: int) -> WorkoutSession:
+    workout = db.scalar(select(WorkoutSession).where(WorkoutSession.id == workout_id, WorkoutSession.owner_id == owner_id))
     if workout is None:
         raise HTTPException(404, "Workout not found")
     return workout
 
 
-def lock_active_workout(db: Session, workout_id: int) -> None:
+def lock_active_workout(db: Session, workout_id: int, owner_id: int) -> None:
     # Take the write lock before reading child rows or allocating positions.
     # A concurrent finish cannot overtake an edit or be overtaken by one.
     result = db.execute(
         update(WorkoutSession)
-        .where(WorkoutSession.id == workout_id, WorkoutSession.status == "in_progress")
+        .where(WorkoutSession.id == workout_id, WorkoutSession.owner_id == owner_id, WorkoutSession.status == "in_progress")
         .values(updated_at=utc_now())
     )
     if not result.rowcount:
-        get_workout(db, workout_id)
+        get_workout(db, workout_id, owner_id)
         raise HTTPException(409, "This workout is already completed")
 
 
@@ -65,8 +62,8 @@ def get_workout_set(db: Session, exercise_id: int, set_id: int) -> WorkoutSet:
 
 
 @router.post("", response_model=WorkoutResponse, status_code=201)
-def create_workout(payload: WorkoutNameInput, db: Database):
-    workout = WorkoutSession(name=payload.name)
+def create_workout(payload: WorkoutNameInput, db: Database, user: CurrentUser):
+    workout = WorkoutSession(owner_id=user.user_id, name=payload.name)
     db.add(workout)
     try:
         db.flush()
@@ -77,7 +74,7 @@ def create_workout(payload: WorkoutNameInput, db: Database):
         constraint = getattr(getattr(error.orig, "diag", None), "constraint_name", None)
         if constraint == ACTIVE_WORKOUT_INDEX or (
             db.get_bind().dialect.name == "sqlite"
-            and str(error.orig) == "UNIQUE constraint failed: workout_sessions.status"
+            and str(error.orig) == "UNIQUE constraint failed: workout_sessions.owner_id"
         ):
             raise HTTPException(409, ACTIVE_CONFLICT) from None
         raise
@@ -85,14 +82,16 @@ def create_workout(payload: WorkoutNameInput, db: Database):
 
 
 @router.get("", response_model=list[WorkoutSummary])
-def list_workouts(db: Database, status: WorkoutStatus | None = None):
+def list_workouts(db: Database, user: CurrentUser, status: WorkoutStatus | None = None):
     exercise_count = select(func.count()).where(
         WorkoutExercise.workout_session_id == WorkoutSession.id,
     ).correlate(WorkoutSession).scalar_subquery()
     completed_count = select(func.count()).select_from(WorkoutSet).join(WorkoutExercise).where(
         WorkoutExercise.workout_session_id == WorkoutSession.id, WorkoutSet.is_completed.is_(True),
     ).correlate(WorkoutSession).scalar_subquery()
-    query = select(WorkoutSession, exercise_count, completed_count).order_by(
+    query = select(WorkoutSession, exercise_count, completed_count).where(
+        WorkoutSession.owner_id == user.user_id,
+    ).order_by(
         WorkoutSession.started_at.desc(), WorkoutSession.id.desc(),
     )
     if status is not None:
@@ -105,9 +104,11 @@ def list_workouts(db: Database, status: WorkoutStatus | None = None):
 
 
 @router.get("/{workout_id}", response_model=WorkoutDetail)
-def workout_detail(workout_id: int, db: Database):
+def workout_detail(workout_id: int, db: Database, user: CurrentUser):
     workout = db.scalars(
-        select(WorkoutSession).where(WorkoutSession.id == workout_id).options(
+        select(WorkoutSession).where(
+            WorkoutSession.id == workout_id, WorkoutSession.owner_id == user.user_id,
+        ).options(
             joinedload(WorkoutSession.exercises).joinedload(WorkoutExercise.exercise),
             joinedload(WorkoutSession.exercises).joinedload(WorkoutExercise.sets),
             joinedload(WorkoutSession.exercises).selectinload(WorkoutExercise.intervals),
@@ -119,9 +120,9 @@ def workout_detail(workout_id: int, db: Database):
 
 
 @router.patch("/{workout_id}", response_model=WorkoutResponse)
-def rename_workout(workout_id: int, payload: WorkoutNameInput, db: Database):
-    lock_active_workout(db, workout_id)
-    workout = get_workout(db, workout_id)
+def rename_workout(workout_id: int, payload: WorkoutNameInput, db: Database, user: CurrentUser):
+    lock_active_workout(db, workout_id, user.user_id)
+    workout = get_workout(db, workout_id, user.user_id)
     workout.name = payload.name
     db.flush()
     result = WorkoutResponse.model_validate(workout)
@@ -130,21 +131,21 @@ def rename_workout(workout_id: int, payload: WorkoutNameInput, db: Database):
 
 
 @router.delete("/{workout_id}", status_code=204)
-def delete_workout(workout_id: int, db: Database) -> Response:
+def delete_workout(workout_id: int, db: Database, user: CurrentUser) -> Response:
     result = db.execute(delete(WorkoutSession).where(
-        WorkoutSession.id == workout_id, WorkoutSession.status == "completed",
+        WorkoutSession.id == workout_id, WorkoutSession.owner_id == user.user_id, WorkoutSession.status == "completed",
     ))
     if not result.rowcount:
-        get_workout(db, workout_id)
+        get_workout(db, workout_id, user.user_id)
         raise HTTPException(409, "Only completed workouts can be deleted")
     db.commit()
     return Response(status_code=204)
 
 
 @router.post("/{workout_id}/exercises", response_model=WorkoutExerciseResponse, status_code=201)
-def add_exercise(workout_id: int, payload: WorkoutExerciseCreate, db: Database):
-    lock_active_workout(db, workout_id)
-    exercise = db.scalar(select(Exercise).where(Exercise.id == payload.exercise_id).with_for_update(
+def add_exercise(workout_id: int, payload: WorkoutExerciseCreate, db: Database, user: CurrentUser):
+    lock_active_workout(db, workout_id, user.user_id)
+    exercise = db.scalar(select(Exercise).where(Exercise.id == payload.exercise_id, Exercise.owner_id == user.user_id).with_for_update(
         read=True, key_share=True,
     ))
     if exercise is None:
@@ -156,7 +157,7 @@ def add_exercise(workout_id: int, payload: WorkoutExerciseCreate, db: Database):
     position = db.scalar(select(func.max(WorkoutExercise.position)).where(
         WorkoutExercise.workout_session_id == workout_id,
     ))
-    entry = WorkoutExercise(workout_session_id=workout_id, exercise=exercise, position=(position or 0) + 1)
+    entry = WorkoutExercise(owner_id=user.user_id, workout_session_id=workout_id, exercise=exercise, position=(position or 0) + 1)
     db.add(entry)
     db.flush()
     result = WorkoutExerciseResponse.model_validate(entry)
@@ -165,8 +166,8 @@ def add_exercise(workout_id: int, payload: WorkoutExerciseCreate, db: Database):
 
 
 @router.patch("/{workout_id}/exercises/{workout_exercise_id}", response_model=WorkoutExerciseResponse)
-def update_exercise(workout_id: int, workout_exercise_id: int, payload: WorkoutExerciseUpdate, db: Database):
-    lock_active_workout(db, workout_id)
+def update_exercise(workout_id: int, workout_exercise_id: int, payload: WorkoutExerciseUpdate, db: Database, user: CurrentUser):
+    lock_active_workout(db, workout_id, user.user_id)
     entry = get_workout_exercise(db, workout_id, workout_exercise_id)
     if payload.is_finished == entry.is_finished:
         result = WorkoutExerciseResponse.model_validate(entry)
@@ -187,16 +188,16 @@ def update_exercise(workout_id: int, workout_exercise_id: int, payload: WorkoutE
 
 
 @router.delete("/{workout_id}/exercises/{workout_exercise_id}", status_code=204)
-def remove_exercise(workout_id: int, workout_exercise_id: int, db: Database) -> Response:
-    lock_active_workout(db, workout_id)
+def remove_exercise(workout_id: int, workout_exercise_id: int, db: Database, user: CurrentUser) -> Response:
+    lock_active_workout(db, workout_id, user.user_id)
     db.delete(get_editable_exercise(db, workout_id, workout_exercise_id))
     db.commit()
     return Response(status_code=204)
 
 
 @router.post("/{workout_id}/exercises/{workout_exercise_id}/sets", response_model=WorkoutSetResponse, status_code=201)
-def add_set(workout_id: int, workout_exercise_id: int, db: Database, payload: WorkoutSetCreate | None = None):
-    lock_active_workout(db, workout_id)
+def add_set(workout_id: int, workout_exercise_id: int, db: Database, user: CurrentUser, payload: WorkoutSetCreate | None = None):
+    lock_active_workout(db, workout_id, user.user_id)
     entry = get_editable_exercise(db, workout_id, workout_exercise_id)
     number = db.scalar(select(func.max(WorkoutSet.set_number)).where(WorkoutSet.workout_exercise_id == entry.id))
     values = payload or WorkoutSetCreate()
@@ -213,8 +214,8 @@ def add_set(workout_id: int, workout_exercise_id: int, db: Database, payload: Wo
 
 
 @router.patch("/{workout_id}/exercises/{workout_exercise_id}/sets/{set_id}", response_model=WorkoutSetResponse)
-def edit_set(workout_id: int, workout_exercise_id: int, set_id: int, payload: WorkoutSetUpdate, db: Database):
-    lock_active_workout(db, workout_id)
+def edit_set(workout_id: int, workout_exercise_id: int, set_id: int, payload: WorkoutSetUpdate, db: Database, user: CurrentUser):
+    lock_active_workout(db, workout_id, user.user_id)
     entry = get_editable_exercise(db, workout_id, workout_exercise_id)
     workout_set = get_workout_set(db, entry.id, set_id)
     was_completed = workout_set.is_completed
@@ -235,8 +236,8 @@ def edit_set(workout_id: int, workout_exercise_id: int, set_id: int, payload: Wo
 
 
 @router.delete("/{workout_id}/exercises/{workout_exercise_id}/sets/{set_id}", status_code=204)
-def remove_set(workout_id: int, workout_exercise_id: int, set_id: int, db: Database) -> Response:
-    lock_active_workout(db, workout_id)
+def remove_set(workout_id: int, workout_exercise_id: int, set_id: int, db: Database, user: CurrentUser) -> Response:
+    lock_active_workout(db, workout_id, user.user_id)
     entry = get_editable_exercise(db, workout_id, workout_exercise_id)
     workout_set = get_workout_set(db, entry.id, set_id)
     removed_number = workout_set.set_number
@@ -253,8 +254,8 @@ def remove_set(workout_id: int, workout_exercise_id: int, set_id: int, db: Datab
 
 
 @router.post("/{workout_id}/finish", response_model=WorkoutResponse)
-def finish_workout(workout_id: int, db: Database):
-    lock_active_workout(db, workout_id)
+def finish_workout(workout_id: int, db: Database, user: CurrentUser):
+    lock_active_workout(db, workout_id, user.user_id)
     has_completed_set = db.scalar(select(WorkoutSet.id).join(WorkoutExercise).where(
         WorkoutExercise.workout_session_id == workout_id, WorkoutSet.is_completed.is_(True),
     ).limit(1))
@@ -263,7 +264,7 @@ def finish_workout(workout_id: int, db: Database):
                                          WorkoutExercise.intervals.any()).limit(1)
     ):
         raise HTTPException(409, "Complete at least one set or interval before finishing the workout")
-    workout = get_workout(db, workout_id)
+    workout = get_workout(db, workout_id, user.user_id)
     workout.status = "completed"
     workout.completed_at = utc_now()
     db.flush()
@@ -273,17 +274,17 @@ def finish_workout(workout_id: int, db: Database):
 
 
 @router.post("/{workout_id}/exercises/{entry_id}/intervals", response_model=IntervalResponse, status_code=201)
-def save_interval(workout_id: int, entry_id: int, payload: IntervalInput, db: Database, finish: bool = False):
-    lock_active_workout(db, workout_id)
+def save_interval(workout_id: int, entry_id: int, payload: IntervalInput, db: Database, user: CurrentUser, finish: bool = False):
+    lock_active_workout(db, workout_id, user.user_id)
     entry = get_workout_exercise(db, workout_id, entry_id)
-    row = db.scalar(select(WorkoutInterval).where(WorkoutInterval.client_run_id == payload.client_run_id))
+    row = db.scalar(select(WorkoutInterval).where(WorkoutInterval.client_run_id == payload.client_run_id, WorkoutInterval.owner_id == user.user_id))
     if row:
         if row.workout_exercise_id != entry_id or IntervalInput.model_validate(row, from_attributes=True) != payload:
             raise HTTPException(409, "This timer was already saved with different details")
     else:
         if entry.is_finished:
             raise HTTPException(409, "Reopen this exercise first")
-        row = WorkoutInterval(workout_exercise_id=entry_id, **payload.model_dump())
+        row = WorkoutInterval(owner_id=user.user_id, workout_exercise_id=entry_id, **payload.model_dump())
         db.add(row)
     if finish and not entry.is_finished:
         entry.finished_at = utc_now()
@@ -294,8 +295,8 @@ def save_interval(workout_id: int, entry_id: int, payload: IntervalInput, db: Da
 
 
 @router.delete("/{workout_id}/exercises/{entry_id}/intervals/{interval_id}", status_code=204)
-def delete_interval(workout_id: int, entry_id: int, interval_id: int, db: Database):
-    lock_active_workout(db, workout_id)
+def delete_interval(workout_id: int, entry_id: int, interval_id: int, db: Database, user: CurrentUser):
+    lock_active_workout(db, workout_id, user.user_id)
     get_editable_exercise(db, workout_id, entry_id)
     row = db.get(WorkoutInterval, interval_id)
     if not row or row.workout_exercise_id != entry_id:

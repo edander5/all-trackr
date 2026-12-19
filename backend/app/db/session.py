@@ -11,7 +11,7 @@ url = make_url(settings.database_url)
 
 
 def make_engine(database_url: str | URL) -> Engine:
-    engine = create_engine(database_url)
+    engine = create_engine(database_url, hide_parameters=True)
     if engine.dialect.name == "sqlite":
         @event.listens_for(engine, "connect")
         def enable_foreign_keys(connection, _):

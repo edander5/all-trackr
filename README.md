@@ -1,6 +1,6 @@
 # All-in-One Tracker
 
-A dark, responsive personal tracking workspace. Start and resume workouts, log sets in pounds, and review completed sessions. The Exercise Library is linked from Workouts and supports search and muscle-group filtering. Nutrition, Drinks, and Betting have placeholder pages. The connection indicator checks the FastAPI health endpoint independently of navigation.
+A dark, responsive tracking workspace with private accounts and invitation-only registration. Start and resume workouts, log sets in pounds, and review completed sessions. The Exercise Library is linked from Workouts and supports search and muscle-group filtering. Nutrition, Drinks, and Betting have placeholder pages. The connection indicator checks the FastAPI health endpoint independently of navigation.
 
 ## Local setup on Ubuntu WSL2
 
@@ -19,7 +19,8 @@ cd backend
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-python -m alembic upgrade head
+python -m alembic upgrade 0005
+python -m app.cli create-owner
 python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
@@ -32,10 +33,14 @@ npm run dev
 ```
 
 - Application: <http://localhost:5173>
-- Interactive API documentation: <http://localhost:8000/docs>
+- API schema reference: <http://localhost:8000/docs>
 - Health endpoint: <http://localhost:8000/api/health>
 
-Both apps load environment settings from the repository root. Shell environment variables take precedence over the file. Set `TRACKER_CORS_ORIGINS` and `VITE_API_URL` if you change either development origin, then restart the relevant servers. SQLite defaults to `backend/data/tracker.sqlite3`. Alembic uses the same database configuration as the application. Run `python -m alembic upgrade head` from the activated backend environment after pulling a new revision. The health endpoint reports API process availability.
+Vite proxies browser API requests to FastAPI. Both apps load the root `.env`, with shell variables taking precedence. Set `TRACKER_APP_ORIGIN` to the exact loopback Vite origin you open in your browser, and set `VITE_API_URL` if you change FastAPI's address. `TRACKER_ALLOW_HTTP_DEV=true` enables cookies over loopback HTTP. SQLite defaults to `backend/data/tracker.sqlite3`.
+
+The two setup commands above initialize a fresh development database or provision an existing one at revision `0005`. To upgrade an existing development database, stop its writers, verify the target path, and create a verified SQLite snapshot first using the backup helper in the [deployment guide](docs/docker.md). For an initialized database, skip owner provisioning and run `python -m alembic upgrade head` for later revisions. Keep production and development backups and credentials separate.
+
+Sign in at the Vite URL. From the activated backend environment, use `python -m app.cli invite` to generate an invitation and `python -m app.cli reset-password` to generate a recovery code. Both commands prompt for the recipient's email. Share the code privately and have the recipient select the matching action on the sign-in screen.
 
 ## Validate
 

@@ -1,0 +1,15 @@
+DEFAULT_EXERCISES = (
+    ("Barbell Bench Press", "Chest", "Barbell"),
+    ("Incline Barbell Bench Press", "Chest", "Barbell"),
+    ("Dumbbell Bench Press", "Chest", "Dumbbell"),
+    ("Incline Dumbbell Bench Press", "Chest", "Dumbbell"),
+    ("Dumbbell Shoulder Press", "Shoulders", "Dumbbell"),
+    ("Push-Ups", "Chest", "Bodyweight"),
+    ("Pull-Ups", "Back", "Bodyweight"),
+    ("Leg Press", "Legs", "Machine"),
+    ("Dumbbell Curl", "Biceps", "Dumbbell"),
+    ("Lat Pulldown", "Back", "Cable"),
+    ("Seated Cable Row", "Back", "Cable"),
+    ("Dumbbell Row", "Back", "Dumbbell"),
+    ("Machine Row", "Back", "Machine"),
+)

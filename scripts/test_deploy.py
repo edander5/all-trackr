@@ -1,8 +1,10 @@
 """Exercise deployment sequencing with local Git, SQLite, and stubbed Docker/HTTP."""
 
 from contextlib import closing
+import errno
 import fcntl
 import os
+import pty
 from pathlib import Path
 import shutil
 import sqlite3
@@ -37,7 +39,8 @@ elif action == "config":
               "source": os.environ.get("NEW_DATA", os.environ["DATA"])}
     print(json.dumps({"name": "all-in-one-tracker", "services": {"backend": {
         "volumes": [volume], "environment": {
-            "TRACKER_DATABASE_URL": "sqlite:///file:/data/tracker.sqlite3?mode=rw&uri=true"
+        "TRACKER_APP_ORIGIN": "https://tracker.example.test:8443",
+        "TRACKER_DATABASE_URL": "sqlite:///file:/data/tracker.sqlite3?mode=rw&uri=true"
         }
     }}}))
 elif action == "port":
@@ -45,6 +48,7 @@ elif action == "port":
 """
 CURL_STUB = """#!/usr/bin/env bash
 printf '%s\n' "${@: -1}" >> "$TRACE"
+if [[ "${@: -1}" == */api/exercises ]]; then printf 401; fi
 [[ "$FAIL" != health || "${@: -1}" != */api/health ]]
 """
 
@@ -124,7 +128,7 @@ class DeploymentTest(unittest.TestCase):
             "run --rm --no-deps backend alembic upgrade head",
             "run --rm --no-deps backend alembic current --check-heads",
             "up -d --no-build --wait --wait-timeout 120", "port frontend 80",
-            "http://127.0.0.1:9876/", "http://127.0.0.1:9876/api/health",
+            "http://127.0.0.1:9876/", "http://127.0.0.1:9876/api/health", "http://127.0.0.1:9876/api/exercises",
         ]
         self.assertEqual(trace, expected)
         backup, = (self.home / "tracker-backups").glob("deploy-*/tracker.sqlite3")
@@ -136,6 +140,48 @@ class DeploymentTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(trace, expected * 2)
         self.assertEqual(len(list(backup.parent.parent.glob("deploy-*/tracker.sqlite3"))), 2)
+
+    def deploy_owner(self, **overrides):
+        terminal, child = pty.openpty()
+        try:
+            result = subprocess.run(
+                ["./scripts/deploy.sh", "--initialize-owner"], cwd=self.repo,
+                env={**self.env, **overrides}, stdin=child, stdout=child, stderr=subprocess.STDOUT, timeout=20,
+            )
+        finally:
+            os.close(child)
+        output = bytearray()
+        try:
+            while data := os.read(terminal, 4096):
+                output.extend(data)
+        except OSError as error:
+            if error.errno != errno.EIO:
+                raise
+        finally:
+            os.close(terminal)
+        return result.returncode, output.decode(), self.trace.read_text().splitlines()
+
+    def test_owner_provisioning_runs_after_verified_backup_and_before_startup(self):
+        with closing(sqlite3.connect(self.database)) as db, db:
+            db.execute("CREATE TABLE alembic_version (version_num TEXT)")
+            db.execute("INSERT INTO alembic_version VALUES ('0005')")
+        status, output, trace = self.deploy_owner()
+        self.assertEqual(status, 0, output)
+        self.assertIn("Verified backup:", output)
+        owner = trace.index("run --rm --no-deps backend python -m app.cli create-owner")
+        self.assertLess(trace.index("stop"), owner)
+        self.assertLess(owner, trace.index("run --rm --no-deps backend alembic current --check-heads"))
+        self.assertLess(owner, trace.index("up -d --no-build --wait --wait-timeout 120"))
+
+    def test_owner_provisioning_failure_keeps_services_stopped(self):
+        with closing(sqlite3.connect(self.database)) as db, db:
+            db.execute("CREATE TABLE alembic_version (version_num TEXT)")
+            db.execute("INSERT INTO alembic_version VALUES ('0005')")
+        status, output, trace = self.deploy_owner(FAIL="create-owner")
+        self.assertNotEqual(status, 0, output)
+        self.assertIn("provision the owner and migrate the legacy database", output)
+        self.assertFalse(any(step.startswith("up ") for step in trace))
+        self.assertEqual(len(list(self.home.glob("tracker-backups/deploy-*/tracker.sqlite3"))), 1)
 
     def test_dirty_checkout_and_wrong_branch(self):
         dirty = self.repo / "untracked.txt"

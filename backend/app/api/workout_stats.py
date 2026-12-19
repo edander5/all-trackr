@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import and_, select
 
-from app.api.workouts import Database
+from app.core.auth import CurrentUser, Database
 from app.models.exercise import Exercise
 from app.models.workout import WorkoutExercise, WorkoutSession, WorkoutSet
 
@@ -163,7 +163,7 @@ def monday(day: date) -> date:
 
 
 class History:
-    def __init__(self, db: Database, range: Range = "30d", timezone: str = "UTC",
+    def __init__(self, db: Database, user: CurrentUser, range: Range = "30d", timezone: str = "UTC",
                  start_date: date | None = None, end_date: date | None = None,
                  exercise_id: int | None = None):
         try:
@@ -195,7 +195,7 @@ class History:
             .outerjoin(WorkoutSet, and_(WorkoutSet.workout_exercise_id == WorkoutExercise.id,
                                         WorkoutSet.is_completed.is_(True), WorkoutSet.weight >= 0,
                                         WorkoutSet.reps > 0))
-            .where(WorkoutSession.status == "completed", WorkoutSession.completed_at < cutoff)
+            .where(WorkoutSession.owner_id == user.user_id, WorkoutSession.status == "completed", WorkoutSession.completed_at < cutoff)
             .order_by(WorkoutSession.completed_at, WorkoutSession.id, WorkoutExercise.position,
                       WorkoutSet.set_number)
         )
@@ -335,8 +335,8 @@ METRICS = ("max_weight", "avg_weight", "max_reps", "avg_reps", "total_reps", "vo
 
 
 @router.get("/exercises/{exercise_id}", response_model=ExerciseStats)
-def exercise_stats(exercise_id: int, db: Database, history: Annotated[History, Depends()]):
-    exercise = db.get(Exercise, exercise_id)
+def exercise_stats(exercise_id: int, db: Database, user: CurrentUser, history: Annotated[History, Depends()]):
+    exercise = db.scalar(select(Exercise).where(Exercise.id == exercise_id, Exercise.owner_id == user.user_id))
     if exercise is None:
         raise HTTPException(404, "Exercise not found")
     entries = [rows for rows in history.entries.values() if rows[0].id in history.selected]
@@ -406,8 +406,8 @@ def activity(history: Annotated[History, Depends()]):
 
 
 @router.get("/workouts/{workout_id}", response_model=WorkoutStats)
-def workout_stats(workout_id: int, db: Database, timezone: str = "UTC"):
-    history = History(db, range="all", timezone=timezone)
+def workout_stats(workout_id: int, db: Database, user: CurrentUser, timezone: str = "UTC"):
+    history = History(db, user, range="all", timezone=timezone)
     if workout_id not in history.sessions:
         raise HTTPException(404, "Completed workout not found")
     entries = [rows for rows in history.entries.values() if rows[0].id == workout_id]

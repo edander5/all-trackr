@@ -3,6 +3,8 @@ import { useMutation } from '@tanstack/react-query'
 import { apiRequest } from '@/lib/api'
 import { clock, progress, resume, type Run, type Settings } from '@/lib/intervals'
 import type { WorkoutExercise } from '@/lib/workouts'
+import { useAccount } from '@/features/account/account-context'
+import { accountStorageKey } from '@/lib/rest-timer'
 import './interval.css'
 
 const defaults: Settings = { work: 10, rest: 20, rounds: 10, weight: '', sound: true }
@@ -30,8 +32,9 @@ type Props = {
 }
 
 export function Intervals({ workout, entry, editable, blocked, dismissRest, refresh }: Props) {
-  const pref = 'interval-settings-' + entry.exercise_id
-  const key = 'interval-run-' + workout + '-' + entry.id
+  const { user_id: userId } = useAccount()
+  const pref = accountStorageKey(userId, 'interval-settings-' + entry.exercise_id)
+  const key = accountStorageKey(userId, 'interval-run-' + workout + '-' + entry.id)
   const path = '/api/workouts/' + workout + '/exercises/' + entry.id + '/intervals'
   const [settings, configure] = useState(() => read(pref, defaults))
   const [run, setRun] = useState(() => read<Run | null>(key, null))

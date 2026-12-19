@@ -11,6 +11,10 @@ export type RestTimer = {
 export const restTimerKey = 'tracker.workout.rest-timer'
 export const restPreferenceKey = 'tracker.workout.rest-duration'
 
+export function accountStorageKey(userId: number | undefined, key: string) {
+  return userId === undefined ? key : `tracker.account.${userId}.${key}`
+}
+
 function isDuration(value: unknown): value is RestDuration {
   return value === 60 || value === 90 || value === 120
 }
@@ -32,18 +36,18 @@ function write(key: string, value: string | null) {
   }
 }
 
-export function loadRestDuration(): RestDuration {
-  const value = Number(read(restPreferenceKey))
+export function loadRestDuration(userId?: number): RestDuration {
+  const value = Number(read(accountStorageKey(userId, restPreferenceKey)))
   return isDuration(value) ? value : 90
 }
 
-export function saveRestDuration(duration: RestDuration) {
-  write(restPreferenceKey, String(duration))
+export function saveRestDuration(duration: RestDuration, userId?: number) {
+  write(accountStorageKey(userId, restPreferenceKey), String(duration))
 }
 
-export function loadRestTimer(workoutId?: number): RestTimer | null {
+export function loadRestTimer(workoutId?: number, userId?: number): RestTimer | null {
   try {
-    const raw = read(restTimerKey)
+    const raw = read(accountStorageKey(userId, restTimerKey))
     if (!raw) return null
     const timer = JSON.parse(raw)
     if (!timer || !Number.isSafeInteger(timer.workoutId) || timer.workoutId <= 0 ||
@@ -56,12 +60,12 @@ export function loadRestTimer(workoutId?: number): RestTimer | null {
   }
 }
 
-export function saveRestTimer(timer: RestTimer) {
-  write(restTimerKey, JSON.stringify(timer))
+export function saveRestTimer(timer: RestTimer, userId?: number) {
+  write(accountStorageKey(userId, restTimerKey), JSON.stringify(timer))
 }
 
-export function clearRestTimer(workoutId: number) {
-  if (loadRestTimer(workoutId)) write(restTimerKey, null)
+export function clearRestTimer(workoutId: number, userId?: number) {
+  if (loadRestTimer(workoutId, userId)) write(accountStorageKey(userId, restTimerKey), null)
 }
 
 export function startRestTimer(workoutId: number, duration: RestDuration, now = Date.now()): RestTimer {

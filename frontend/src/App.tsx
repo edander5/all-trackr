@@ -6,6 +6,7 @@ import { Dashboard } from '@/pages/dashboard'
 import { ModulePage } from '@/pages/module-page'
 import { Workouts } from '@/pages/workouts'
 import { ExerciseLibrary } from '@/pages/exercise-library'
+import { AccountSettings } from '@/features/account/account-settings'
 import { WorkoutSessionPage } from '@/pages/workout-session'
 
 const GolfPage = lazy(() => import('@/features/golf/golf-page'))
@@ -16,6 +17,7 @@ export default function App() {
     <Routes>
       <Route element={<AppLayout />}>
         <Route index element={<Dashboard />} />
+        <Route path="/account/*" element={<AccountSettings />} />
         <Route path="/workouts" element={<Workouts />} />
         <Route path="/workouts/library" element={<ExerciseLibrary />} />
         <Route path="/workouts/stats" element={<Suspense fallback={<p role="status">Loading statistics…</p>}><WorkoutStatsPage /></Suspense>} />

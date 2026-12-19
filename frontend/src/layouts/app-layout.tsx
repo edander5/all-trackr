@@ -22,6 +22,7 @@ export function AppLayout() {
   const [collapsed, setCollapsed] = useState(readSidebarPreference)
   const [mobileOpen, setMobileOpen] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
+  const accountPage = pathname.startsWith('/account')
   const page = navigation.find(({ path, end }) => matchPath({ path, end }, pathname))
 
   useEffect(() => {
@@ -96,11 +97,15 @@ export function AppLayout() {
               <span className="nav-text">{title}</span>
             </NavLink>
           ))}
+          <NavLink to="/account" className="sidebar-link" aria-label="Account" title="Account" onClick={closeMobileMenu}>
+            <span aria-hidden="true" className="size-4 shrink-0">⚙</span>
+            <span className="nav-text">Account</span>
+          </NavLink>
         </nav>
       </aside>}
       <div className="main-shell">
         {!workoutDetail && <header className="topbar">
-          <div>Tracker <span className="breadcrumb">/ {page?.title ?? 'Page not found'}</span></div>
+          <div>Tracker <span className="breadcrumb">/ {page?.title ?? (accountPage ? 'Account' : 'Page not found')}</span></div>
           <ApiStatus />
         </header>}
         <main id="main-content" tabIndex={-1} className="main-content">

@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, String, func
+from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, validates
 
 from app.db.base import Base
@@ -15,10 +15,13 @@ def utc_now() -> datetime:
 class Exercise(Base):
     __tablename__ = "exercises"
 
+    __table_args__ = (UniqueConstraint("id", "owner_id"), UniqueConstraint("owner_id", "name_key"))
+
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(MAX_EXERCISE_NAME_LENGTH))
     # Casefolding supports Unicode names independently of database collation.
-    name_key: Mapped[str] = mapped_column(String(MAX_EXERCISE_NAME_LENGTH * 3), unique=True)
+    name_key: Mapped[str] = mapped_column(String(MAX_EXERCISE_NAME_LENGTH * 3))
     muscle_group: Mapped[str] = mapped_column(String(32))
     equipment: Mapped[str | None] = mapped_column(String(32))
     created_at: Mapped[datetime] = mapped_column(

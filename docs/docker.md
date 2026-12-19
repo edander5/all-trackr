@@ -7,15 +7,24 @@ Run the shell commands in Ubuntu WSL2 from the Tracker repository root. The Comp
 1. Install or update Docker Desktop. Use Linux containers and enable **Settings → General → Use the WSL 2 based engine** and **Settings → Resources → WSL Integration → Ubuntu**. In Ubuntu, check `docker compose version` and `docker version`. Keep the checkout and SQLite directory on the Ubuntu filesystem, for example under `~/projects`. [Docker Desktop WSL documentation](https://docs.docker.com/desktop/features/wsl/)
 2. Enable **Start Docker Desktop when you sign in to your computer**. Keep Windows awake while plugged in. After a reboot, sign in and wait for Docker Desktop to start. Once the containers have been created, `unless-stopped` restarts them when Docker starts, provided they were running before shutdown. After a deliberate stop or down, start them with `docker compose up -d --wait`. [Docker Desktop startup settings](https://docs.docker.com/desktop/settings-and-maintenance/settings/)
 
-## First deployment with your existing records
+## First deployment with an approved source snapshot
 
-The database verified on the development desktop is `/home/edander5/projects/all-in-one-tracker/backend/data/tracker.sqlite3`. The default Docker database is `deploy-data/tracker.sqlite3`, mounted at `/data/tracker.sqlite3` inside FastAPI. From the repository root, run:
+Set `TRACKER_APP_ORIGIN` in the root `.env` to the exact Tailscale Serve HTTPS URL, including its port if present, without a trailing slash. Compose requires HTTPS for account traffic. Use the published loopback HTTP port for health checks.
+
+For a new Compose project, create the data directory and snapshot the chosen source database into it. Use the actual source and destination paths for this deployment. The following example uses the default development source and default Compose destination on the same machine. For an existing laptop deployment, follow the in-place upgrade procedure below.
 
 ```sh
 mkdir -m 700 -p deploy-data &&
   python3 scripts/backup_sqlite.py backend/data/tracker.sqlite3 deploy-data/tracker.sqlite3 &&
-  docker compose build &&
-  docker compose run --rm --no-deps backend alembic upgrade head &&
+  docker compose build
+```
+
+Check the copied database revision with `docker compose run --rm --no-deps backend alembic current`. For a pre-account database, bring it to `0005` and then provision the owner interactively. If the copy already has an initialized owner, resume with its existing account and use `alembic upgrade head` instead.
+
+```sh
+docker compose run --rm --no-deps backend alembic upgrade 0005 &&
+  docker compose run --rm --no-deps backend python -m app.cli create-owner &&
+  docker compose run --rm --no-deps backend alembic current --check-heads &&
   docker compose up -d --wait &&
   docker compose ps
 ```
@@ -30,6 +39,29 @@ From Windows PowerShell, verify the frontend and proxied API:
 curl.exe --fail http://127.0.0.1:8787/
 curl.exe --fail http://127.0.0.1:8787/api/health
 ```
+
+## Upgrade the existing laptop database to accounts
+
+After the release is approved and available on `origin/main`, use the existing laptop checkout and Docker context. Confirm the Tailscale HTTPS origin, existing Compose project, and expected data directory. Close or pause any other writers to the mounted database. Run from an interactive terminal.
+
+```sh
+./scripts/deploy.sh --initialize-owner
+```
+
+The wrapper verifies the running project's mount against the new configuration, builds the images, stops both services, and snapshots the mounted SQLite file. It opens a separate restore copy to verify integrity, foreign keys and revision `0005`, then prompts privately for the owner email and password. Revision `0006` creates the owner and assigns all legacy records in one transaction. It verifies all old column values and relationships before committing. A failed transaction can be retried after checking that the database is still at `0005`. If provisioning committed and a later step failed, use the regular wrapper after diagnosing the failure. The owner command can only succeed once.
+
+Before issuing invitations, open the Tailscale HTTPS site on your phone. Confirm sign-in is required, then sign in as the owner. Check the library, active workout, recent completed sets and intervals, and workout statistics against your expected records. On a browser used before the upgrade, **Account → Import timers from this browser** offers eligible local settings and drafts. Saved interval history migrates with the database.
+
+If verification fails, stop both services and keep the migrated database and the pre-upgrade snapshot. Before accepting new data, restore the verified pre-upgrade snapshot into a **new directory** using `scripts/backup_sqlite.py`, set `TRACKER_DATA_DIR` to that directory, and run the compatible pre-upgrade checkout and images. Record the old checkout commit from the wrapper output. Once new records have been accepted, preserve the migrated database and assess those records before choosing a recovery point. Revision `0006` blocks Alembic downgrade.
+
+## Invitations and password recovery
+
+```sh
+docker compose exec backend python -m app.cli invite
+docker compose exec backend python -m app.cli reset-password
+```
+
+Run these commands from an interactive terminal on the laptop. Confirm the recipient through a private channel and share the code there. An invitation expires after seven days, creates a personal copy of the starter library, and starts with empty workout history. A reset code expires after one hour and applies to the specified account, including the owner account. Each code works once. Issuing a new code of the same kind for the same email replaces the old one. The recipient uses **Accept invitation** or **Reset password** at the sign-in screen. A successful password change or reset signs the account out on all devices.
 
 ## Daily operation and updates
 
@@ -50,9 +82,9 @@ After pushing updates to GitHub, run the deployment wrapper from the existing pr
 
 Use the same WSL account, Docker context, and Compose settings as the existing deployment. The wrapper requires Git, Docker Compose, Python 3.10+, curl, and flock. Keep the existing backend container available for mount discovery. A stopped container is fine. The first deployment procedure above covers creating a new stack.
 
-The wrapper locks deployment for the WSL account, checks for a clean `main`, and pulls `origin/main` with fast-forward only. It uses the existing backend container's `/data` bind mount to locate `tracker.sqlite3` and checks that the updated Compose project and database path match. It builds the new images before stopping the application. After stopping, it creates a timestamped SQLite snapshot under `~/tracker-backups/` and checks its integrity before running `alembic upgrade head`. That command runs on every deployment and applies only outstanding revisions. The wrapper checks that Alembic is at head, starts the services, waits for Compose health checks, and checks both the frontend and the proxied API on the published loopback port.
+The wrapper locks deployment for the WSL account, checks for a clean `main`, and pulls `origin/main` with fast-forward only. It uses the existing backend container's `/data` bind mount to locate `tracker.sqlite3` and checks that the updated Compose project and database path match. It builds the new images before stopping the application. After stopping, it creates a timestamped SQLite snapshot under `~/tracker-backups/` and checks its integrity before running `alembic upgrade head`. That command runs on every deployment and applies only outstanding revisions. The wrapper checks that Alembic is at head, starts the services, waits for Compose health checks, and checks the frontend, the proxied health endpoint, and that unauthenticated exercise requests return HTTP 401 on the published loopback port.
 
-The result includes the previous and new checkout commits and the verified backup path. Open workout history and confirm that a recent workout still shows its sets. The health endpoint reports process availability.
+The result includes the previous and new checkout commits and the verified backup path. Sign in through the configured HTTPS site, open workout history and confirm that a recent workout still shows its sets. The health endpoint reports process availability.
 
 If a step fails before the application stops, fix the reported problem and rerun. A backup, migration, or revision check failure leaves the application stopped. If startup or health verification fails, the wrapper attempts to stop the stack and reports any stop failure. Inspect `docker compose logs` for startup failures and retain the pre-migration backup. A failed SQLite migration can leave partial schema changes, so inspect the database state before retrying or restarting. The printed commits describe the checkout, which may already have advanced during a failed deploy.
 

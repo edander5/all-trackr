@@ -11,9 +11,11 @@ import { WorkoutNavigation } from '@/components/workouts/workout-navigation'
 import { clearRestTimer, loadRestTimer } from '@/lib/rest-timer'
 import { deleteWorkout, fetchWorkouts, startWorkout, workoutDetailKey, workoutListKey } from '@/lib/workouts'
 import type { WorkoutSummary } from '@/lib/workouts'
+import { useAccount } from '@/features/account/account-context'
 import './workout-sessions.css'
 
 export function Workouts() {
+  const { user_id: userId } = useAccount()
   const [starting, setStarting] = useState(false)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -45,9 +47,9 @@ export function Workouts() {
 
   useEffect(() => {
     if (!workouts.isSuccess || workouts.isFetching) return
-    const timer = loadRestTimer()
-    if (timer && timer.workoutId !== active?.id) clearRestTimer(timer.workoutId)
-  }, [active?.id, workouts.isSuccess, workouts.isFetching])
+    const timer = loadRestTimer(undefined, userId)
+    if (timer && timer.workoutId !== active?.id) clearRestTimer(timer.workoutId, userId)
+  }, [active?.id, workouts.isSuccess, workouts.isFetching, userId])
 
   return (
     <>

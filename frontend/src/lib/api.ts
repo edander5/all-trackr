@@ -1,4 +1,21 @@
-const apiUrl = (import.meta.env.DEV ? import.meta.env.VITE_API_URL || 'http://localhost:8000' : '').replace(/\/+$/, '')
+let sessionContext: string | undefined
+
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) { super(message) }
+}
+
+export function bindSession(context: string) {
+  // The document is replaced on account changes. Late callbacks keep their original context.
+  sessionContext ??= context
+  return sessionContext === context
+}
+
+export const sessionInvalid = 'tracker-session-invalid'
+export const sessionChanged = 'tracker-session-changed'
+
+export function announceSessionChange() {
+  try { localStorage.setItem(sessionChanged, String(Date.now())) } catch { /* Other tabs recheck on focus. */ }
+}
 
 type ApiOptions = { method?: string; body?: object; signal?: AbortSignal }
 
@@ -18,7 +35,11 @@ export async function apiRequest<T>(path: string, { method = 'GET', body, signal
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
 
-  const response = await fetch(`${apiUrl}${path}`, {
+  const context = sessionContext
+  if (context) headers['X-Tracker-Session'] = context
+
+  const response = await fetch(path, {
+    credentials: 'same-origin',
     method,
     body: body === undefined ? undefined : JSON.stringify(body),
     headers,
@@ -30,7 +51,11 @@ export async function apiRequest<T>(path: string, { method = 'GET', body, signal
 
   if (!response.ok) {
     const payload = await response.json().catch(() => undefined)
-    throw new Error(errorMessage(payload?.detail) ?? `API request failed (${response.status}).`)
+    if (context && path !== '/api/auth/session' &&
+        (response.status === 401 || response.headers.has('X-Tracker-Session-Changed'))) {
+      window.dispatchEvent(new Event(sessionInvalid))
+    }
+    throw new ApiError(errorMessage(payload?.detail) ?? `API request failed (${response.status}).`, response.status)
   }
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>

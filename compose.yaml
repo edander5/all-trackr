@@ -6,7 +6,8 @@ services:
     user: "${TRACKER_UID:-1000}:${TRACKER_GID:-1000}"
     environment:
       TRACKER_DATABASE_URL: "sqlite:///file:/data/tracker.sqlite3?mode=rw&uri=true"
-      TRACKER_CORS_ORIGINS: "[]"
+      TRACKER_APP_ORIGIN: "${TRACKER_APP_ORIGIN:-}"
+      TRACKER_ALLOW_HTTP_DEV: "false"
     volumes:
       - type: bind
         source: "${TRACKER_DATA_DIR:-./deploy-data}"

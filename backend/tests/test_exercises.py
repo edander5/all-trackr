@@ -2,7 +2,6 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.models.exercise import Exercise
 
 PATH = "/api/exercises"
@@ -74,8 +73,8 @@ def test_duplicate_names(request_api):
 def test_unique_name_key_in_database(engine):
     with Session(engine) as session:
         session.add_all([
-            Exercise(name="Bench Press", muscle_group="Chest"),
-            Exercise(name="  BENCH PRESS  ", muscle_group="Chest"),
+            Exercise(owner_id=1, name="Bench Press", muscle_group="Chest"),
+            Exercise(owner_id=1, name="  BENCH PRESS  ", muscle_group="Chest"),
         ])
         with pytest.raises(IntegrityError):
             session.commit()
@@ -117,15 +116,8 @@ def test_invalid_filter(request_api):
     assert request_api("GET", params={"muscle_group": "Abs"}).status_code == 422
 
 
-def test_json_write_cors(request_api):
-    if not settings.cors_origins:
-        pytest.skip("No CORS origins are configured")
-    origin = settings.cors_origins[0]
-    for method in ["POST", "PATCH", "DELETE"]:
-        response = request_api("OPTIONS", headers={
-            "Origin": origin,
-            "Access-Control-Request-Method": method,
-            "Access-Control-Request-Headers": "Content-Type",
-        })
-        assert response.status_code == 200
-        assert response.headers["access-control-allow-origin"] == origin
+def test_rejects_cross_origin_write(request_api):
+    response = request_api("POST", headers={"Origin": "https://untrusted.test"},
+                           json={"name": "Bench Press", "muscle_group": "Chest"})
+    assert response.status_code == 403
+    assert request_api("GET").json() == []

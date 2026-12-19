@@ -82,3 +82,18 @@ test('ignores malformed storage values and handles unavailable storage', () => {
   assert.doesNotThrow(() => saveRestTimer(startRestTimer(3, 60, start)))
   assert.equal(loadRestTimer(3), null)
 })
+
+test('keeps timers and preferences private across accounts in one browser', () => {
+  const owner = 11
+  const friend = 12
+  const timer = startRestTimer(8, 120, 100)
+  mockStorage()
+  saveRestDuration(120, owner)
+  saveRestTimer(timer, owner)
+  assert.equal(loadRestDuration(friend), 90)
+  assert.equal(loadRestTimer(8, friend), null)
+  clearRestTimer(8, friend)
+  assert.equal(loadRestDuration(owner), 120)
+  assert.deepEqual(loadRestTimer(8, owner), timer)
+  assert.equal(loadRestTimer(8), null)
+})

@@ -14,27 +14,27 @@ ZONE = "America/Phoenix"
 @pytest.fixture
 def history(engine):
     with Session(engine) as db:
-        bench = Exercise(name="Bench", muscle_group="Chest", equipment="Barbell")
-        pull = Exercise(name="Pull-Ups", muscle_group="Back", equipment="Bodyweight")
+        bench = Exercise(owner_id=1, name="Bench", muscle_group="Chest", equipment="Barbell")
+        pull = Exercise(owner_id=1, name="Pull-Ups", muscle_group="Back", equipment="Bodyweight")
         db.add_all([bench, pull])
         db.flush()
         ids = []
         for day, weight, reps in [(3, 100, 5), (10, 110, 6), (17, 110, 6)]:
             completed = datetime(2025, 2, day, 6, 30, tzinfo=timezone.utc)
-            workout = WorkoutSession(name="Strength", status="completed",
+            workout = WorkoutSession(owner_id=1, name="Strength", status="completed",
                                      started_at=completed - timedelta(hours=1), completed_at=completed)
             db.add(workout)
             db.flush()
             ids.append(workout.id)
             for position, (exercise, load, count) in enumerate([(bench, weight, 5), (pull, 0, reps)], 1):
-                entry = WorkoutExercise(workout_session_id=workout.id, exercise_id=exercise.id, position=position)
+                entry = WorkoutExercise(owner_id=1, workout_session_id=workout.id, exercise_id=exercise.id, position=position)
                 db.add(entry)
                 db.flush()
                 db.add(WorkoutSet(workout_exercise_id=entry.id, set_number=1, weight=Decimal(load),
                                   reps=count, is_completed=True, completed_at=completed))
                 db.add(WorkoutSet(workout_exercise_id=entry.id, set_number=2, weight=999,
                                   reps=30, is_completed=False))
-        db.add(WorkoutSession(name="Active"))
+        db.add(WorkoutSession(owner_id=1, name="Active"))
         result = (*ids, bench.id, pull.id)
         db.commit()
         return result

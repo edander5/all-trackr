@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  adjustRestTimer, clearRestTimer, loadRestDuration, loadRestTimer, restPreferenceKey, restTimerKey,
+  accountStorageKey, adjustRestTimer, clearRestTimer, loadRestDuration, loadRestTimer, restPreferenceKey, restTimerKey,
   saveRestDuration, saveRestTimer, settleRestTimer, startRestTimer,
 } from '@/lib/rest-timer'
+import { useAccount } from '@/features/account/account-context'
 import type { RestDuration, RestTimer } from '@/lib/rest-timer'
 
 export function useRestTimer(workoutId: number, active: boolean) {
-  const [duration, setDuration] = useState(loadRestDuration)
+  const { user_id: userId } = useAccount()
+  const [duration, setDuration] = useState(() => loadRestDuration(userId))
   const preferred = useRef(duration)
-  const [timer, setTimer] = useState(() => active ? loadRestTimer(workoutId) : null)
+  const [timer, setTimer] = useState(() => active ? loadRestTimer(workoutId, userId) : null)
   const current = useRef(timer)
 
   const update = useCallback((next: RestTimer | null) => {
@@ -17,14 +19,14 @@ export function useRestTimer(workoutId: number, active: boolean) {
   }, [])
 
   const persist = useCallback((next: RestTimer) => {
-    saveRestTimer(next)
+    saveRestTimer(next, userId)
     update(next)
-  }, [update])
+  }, [update, userId])
 
   const dismiss = useCallback(() => {
-    clearRestTimer(workoutId)
+    clearRestTimer(workoutId, userId)
     update(null)
-  }, [workoutId, update])
+  }, [workoutId, update, userId])
 
   useEffect(() => {
     if (!active) {
@@ -32,19 +34,19 @@ export function useRestTimer(workoutId: number, active: boolean) {
       return
     }
 
-    const stored = loadRestTimer()
-    if (stored && stored.workoutId !== workoutId) clearRestTimer(stored.workoutId)
+    const stored = loadRestTimer(undefined, userId)
+    if (stored && stored.workoutId !== workoutId) clearRestTimer(stored.workoutId, userId)
 
     function sync(event: StorageEvent) {
-      if (event.key === restTimerKey || event.key === null) update(loadRestTimer(workoutId))
-      if (event.key === restPreferenceKey || event.key === null) {
-        preferred.current = loadRestDuration()
+      if (event.key === accountStorageKey(userId, restTimerKey) || event.key === null) update(loadRestTimer(workoutId, userId))
+      if (event.key === accountStorageKey(userId, restPreferenceKey) || event.key === null) {
+        preferred.current = loadRestDuration(userId)
         setDuration(preferred.current)
       }
     }
     window.addEventListener('storage', sync)
     return () => window.removeEventListener('storage', sync)
-  }, [active, workoutId, dismiss, update])
+  }, [active, workoutId, dismiss, update, userId])
 
   const complete = useCallback((expected: RestTimer) => {
     if (current.current !== expected) return
@@ -57,7 +59,7 @@ export function useRestTimer(workoutId: number, active: boolean) {
     duration,
     chooseDuration(next: RestDuration) {
       preferred.current = next
-      saveRestDuration(next)
+      saveRestDuration(next, userId)
       setDuration(next)
     },
     start() {
