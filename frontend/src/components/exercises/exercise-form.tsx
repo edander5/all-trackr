@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Dialog } from '@/components/ui/dialog'
 import { createExercise, equipmentTypes, maxExerciseNameLength, muscleGroups, updateExercise } from '@/lib/exercises'
@@ -7,29 +7,34 @@ import type { Equipment, Exercise, ExerciseInput, MuscleGroup } from '@/lib/exer
 
 type Props = {
   exercise?: Exercise
+  initialName?: string
+  submitLabel?: string
   onClose: () => void
   onSaved: (exercise: Exercise) => void
 }
 
-export function ExerciseForm({ exercise, onClose, onSaved }: Props) {
-  const [name, setName] = useState(exercise?.name ?? '')
+export function ExerciseForm({ exercise, initialName = '', submitLabel = 'Save Exercise', onClose, onSaved }: Props) {
+  const [name, setName] = useState(exercise?.name ?? initialName)
   const [muscleGroup, setMuscleGroup] = useState<MuscleGroup | ''>(exercise?.muscle_group ?? '')
   const [equipment, setEquipment] = useState<Equipment | ''>(exercise?.equipment ?? '')
   const [formError, setFormError] = useState('')
+  const submitting = useRef(false)
   const save = useMutation({
     mutationFn: (input: ExerciseInput) => exercise ? updateExercise(exercise.id, input) : createExercise(input),
     onSuccess: onSaved,
+    onSettled: () => { submitting.current = false },
   })
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (save.isPending) return
+    if (submitting.current || save.isPending) return
     const trimmedName = name.trim()
     if (!trimmedName || !muscleGroup) {
       setFormError('Enter an exercise name and choose a muscle group.')
       return
     }
     setFormError('')
+    submitting.current = true
     save.mutate({ name: trimmedName, muscle_group: muscleGroup, equipment: equipment || null })
   }
 
@@ -62,7 +67,7 @@ export function ExerciseForm({ exercise, onClose, onSaved }: Props) {
         <div className="exercise-actions">
           <button type="button" className="button secondary" disabled={save.isPending} onClick={onClose}>Cancel</button>
           <button type="submit" className="button" disabled={save.isPending}>
-            {save.isPending ? 'Saving…' : 'Save Exercise'}
+            {save.isPending ? 'Saving…' : submitLabel}
           </button>
         </div>
       </form>

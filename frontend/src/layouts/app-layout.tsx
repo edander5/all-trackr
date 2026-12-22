@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, matchPath, NavLink, Outlet, useLocation, useMatch } from 'react-router'
 import { ApiStatus } from '@/components/api-status'
 import { Icon } from '@/components/icons'
-import { modules } from '@/lib/modules'
+import { visibleModules } from '@/lib/modules'
 
-const navigation = [{ path: '/', title: 'Dashboard', icon: 'dashboard' as const, end: true }, ...modules.map(module => ({ ...module, end: module.placeholder }))]
+const navigation = [{ path: '/', title: 'Dashboard', icon: 'dashboard' as const, end: true }, ...visibleModules.map(module => ({ ...module, end: module.placeholder }))]
 const sidebarPreference = 'all-in-one-tracker-sidebar-collapsed'
 
 function readSidebarPreference() {

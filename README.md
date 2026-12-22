@@ -1,6 +1,6 @@
 # All-in-One Tracker
 
-A dark, responsive tracking workspace with private accounts and invitation-only registration. Start and resume workouts, log sets in pounds, and review completed sessions. The Exercise Library is linked from Workouts and supports search and muscle-group filtering. Nutrition, Drinks, and Betting have placeholder pages. The connection indicator checks the FastAPI health endpoint independently of navigation.
+A dark, responsive tracking workspace with private accounts and invitation-only registration. Start and resume workouts, log sets in pounds, and review completed sessions. The Exercise Library supports search and muscle-group filtering. During a workout, you can create an exercise in the library and add it to the session from the exercise picker. Workouts is the only module shown in the app. The connection indicator checks the FastAPI health endpoint independently of navigation.
 
 ## Local setup on Ubuntu WSL2
 
